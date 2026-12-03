@@ -7,8 +7,10 @@
 //
 // The game: a bright pseudo-3D kart race around a coastal circuit, in the
 // style of the classic arcade kart racers but with original characters — Pip
-// the fox, Bolt the robot, Mimi the cat and Boo the ghost. Four karts, three
-// laps, item boxes that hand out mushrooms, drift boosts, a countdown start,
+// the fox, Bolt the robot, Mimi the cat and Boo the ghost, each drawn in code
+// as a detailed rear-view driver: helmet with number, shoulders, arms and
+// gloved hands on a steering wheel, plus a kart with seat, exhaust pipes,
+// rear wing, wheels and number plate. Four karts, three laps, item boxes
 // lap and best times, and a finish screen. Keyboard and mouse. The road is a
 // hand-written segment renderer (vanilla canvas 2D, no library, no network):
 // a long start straight under a MAKE.FUN arch, a fast cliff-side sweeper, a

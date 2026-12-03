@@ -98,119 +98,293 @@ function drawSky(ctx, world) {
 // --- Sprites: every roadside object and kart is drawn with canvas paths,
 // scaled by the segment's perspective scale. `u` is pixels per world unit. ---
 
+// A kart drawn from directly behind, at ground level: rear wheels, exhaust
+// pipes, a chunky body with a seat and a rear wing, and a driver with a
+// helmet, shoulders, arms and gloved hands on a steering wheel. Each species
+// has a strong silhouette (fox ears and bushy tail, robot antenna and square
+// head, cat ears whiskers and bow, ghost sheet and wavy hem) so it still
+// reads when a rival is a small sprite far ahead: bold outlines, solid
+// shapes, no thin detail. `w` is the kart's screen width.
 function drawKart(ctx, x, yBottom, w, car, braking) {
   const h = w * 0.62;
   const u = w / 900; // kart is ~900 world units wide
+  const OUTLINE = '#20242e';
+  const lw = Math.max(1.2, w * 0.016);
+  const suit = car.suit ?? car.color;
   ctx.save();
   ctx.translate(x, yBottom);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  const disc = (cx, cy, r, fill, stroke) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); }
+  };
+  const rrect = (rx, ry, rw, rh, r, fill, stroke) => {
+    roundRect(ctx, rx, ry, rw, rh, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); }
+  };
+  const tri = (x1, y1, x2, y2, x3, y3, fill, stroke) => {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); }
+  };
+
   // Shadow.
   ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
   ctx.beginPath();
   ctx.ellipse(0, -h * 0.03, w * 0.46, h * 0.09, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Wheels.
-  ctx.fillStyle = '#1f2937';
-  roundRect(ctx, -w * 0.47, -h * 0.34, w * 0.13, h * 0.3, w * 0.03);
-  ctx.fill();
-  roundRect(ctx, w * 0.34, -h * 0.34, w * 0.13, h * 0.3, w * 0.03);
-  ctx.fill();
-  // Body: a chunky kart, wider at the bottom.
-  ctx.fillStyle = car.kart;
-  ctx.beginPath();
-  ctx.moveTo(-w * 0.34, -h * 0.28);
-  ctx.lineTo(w * 0.34, -h * 0.28);
-  ctx.lineTo(w * 0.44, -h * 0.02);
-  ctx.lineTo(w * 0.4, -h * 0.02);
-  ctx.lineTo(-w * 0.4, -h * 0.02);
-  ctx.lineTo(-w * 0.44, -h * 0.02);
-  ctx.closePath();
-  ctx.fill();
-  // Nose stripe.
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ctx.fillRect(-w * 0.05, -h * 0.3, w * 0.1, h * 0.24);
-  // Spoiler.
-  ctx.fillStyle = '#1f2937';
-  ctx.fillRect(-w * 0.32, -h * 0.62, w * 0.64, h * 0.09);
-  ctx.fillRect(-w * 0.36, -h * 0.66, w * 0.05, h * 0.16);
-  ctx.fillRect(w * 0.31, -h * 0.66, w * 0.05, h * 0.16);
-  // Driver: head with species ears, on a seat.
-  const headY = -h * 0.62;
-  const headR = w * 0.13;
-  ctx.fillStyle = '#374151';
-  roundRect(ctx, -w * 0.2, -h * 0.62, w * 0.4, h * 0.2, w * 0.04);
-  ctx.fill();
-  ctx.fillStyle = car.color;
-  ctx.beginPath();
-  ctx.arc(0, headY, headR, 0, Math.PI * 2);
-  ctx.fill();
-  if (car.species === 'fox' || car.species === 'cat') {
-    // Pointy ears.
-    ctx.beginPath();
-    ctx.moveTo(-headR * 0.85, headY - headR * 0.55);
-    ctx.lineTo(-headR * 0.45, headY - headR * 1.5);
-    ctx.lineTo(-headR * 0.05, headY - headR * 0.7);
-    ctx.closePath();
-    ctx.moveTo(headR * 0.85, headY - headR * 0.55);
-    ctx.lineTo(headR * 0.45, headY - headR * 1.5);
-    ctx.lineTo(headR * 0.05, headY - headR * 0.7);
-    ctx.closePath();
-    ctx.fill();
+
+  // --- Tails: species silhouette behind the kart body. ---
+  if (car.species === 'fox') {
+    // Bushy fox tail curling up the right side, white tip.
+    ctx.save();
+    ctx.translate(w * 0.34, -h * 0.16);
+    ctx.rotate(-0.5);
+    ctx.fillStyle = car.color;
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.ellipse(0, -h * 0.1, w * 0.075, h * 0.16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.ellipse(0, -h * 0.22, w * 0.06, h * 0.07, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  } else if (car.species === 'cat') {
+    // Thin cat tail curling up the left side, white tip.
+    ctx.strokeStyle = car.color; ctx.lineWidth = w * 0.045;
     ctx.beginPath();
-    ctx.arc(-headR * 0.35, headY - headR * 0.1, headR * 0.14, 0, Math.PI * 2);
-    ctx.arc(headR * 0.35, headY - headR * 0.1, headR * 0.14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#1f2937';
-    ctx.beginPath();
-    ctx.arc(-headR * 0.35, headY - headR * 0.08, headR * 0.07, 0, Math.PI * 2);
-    ctx.arc(headR * 0.35, headY - headR * 0.08, headR * 0.07, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (car.species === 'robot') {
-    // Square head, antenna, glowing eyes.
-    ctx.fillStyle = '#9ca3af';
-    ctx.fillRect(-w * 0.02, headY - headR * 2.1, w * 0.04, headR * 0.7);
-    ctx.fillStyle = '#f59e0b';
-    ctx.beginPath();
-    ctx.arc(0, headY - headR * 2.1, headR * 0.22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#22d3ee';
-    ctx.beginPath();
-    ctx.arc(-headR * 0.35, headY - headR * 0.1, headR * 0.12, 0, Math.PI * 2);
-    ctx.arc(headR * 0.35, headY - headR * 0.1, headR * 0.12, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    // Ghost: wavy sheet, big eyes.
-    ctx.fillStyle = '#f3e8ff';
-    ctx.beginPath();
-    ctx.moveTo(-headR, headY + headR * 0.5);
-    ctx.lineTo(-headR, headY - headR * 0.4);
-    ctx.arc(0, headY - headR * 0.4, headR, Math.PI, 0);
-    ctx.lineTo(headR, headY + headR * 0.5);
-    for (let i = 0; i < 3; i += 1) ctx.lineTo(headR - (i + 0.5) * (2 * headR / 3), headY + headR * 0.2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#1f2937';
-    ctx.beginPath();
-    ctx.ellipse(-headR * 0.35, headY - headR * 0.35, headR * 0.13, headR * 0.2, 0, 0, Math.PI * 2);
-    ctx.ellipse(headR * 0.35, headY - headR * 0.35, headR * 0.13, headR * 0.2, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(-w * 0.3, -h * 0.08);
+    ctx.quadraticCurveTo(-w * 0.48, -h * 0.2, -w * 0.44, -h * 0.44);
+    ctx.stroke();
+    disc(-w * 0.44, -h * 0.46, w * 0.028, '#fff', null);
   }
-  // Number plate on the back.
-  ctx.fillStyle = '#fff';
-  roundRect(ctx, -w * 0.11, -h * 0.42, w * 0.22, h * 0.2, w * 0.02);
-  ctx.fill();
+
+  // --- Rear wheels with hubcaps. ---
+  for (const s of [-1, 1]) {
+    rrect(s * w * 0.47 - w * 0.07, -h * 0.36, w * 0.14, h * 0.32, w * 0.03, '#1f2937', OUTLINE);
+    disc(s * w * 0.4, -h * 0.2, w * 0.035, '#9ca3af', OUTLINE);
+    disc(s * w * 0.4, -h * 0.2, w * 0.014, '#374151', null);
+  }
+
+  // --- Exhaust pipes, chrome, sticking out the back. ---
+  for (const s of [-1, 1]) {
+    rrect(s * w * 0.16 - w * 0.035, -h * 0.14, w * 0.07, h * 0.12, w * 0.02, '#d1d5db', OUTLINE);
+    disc(s * w * 0.16, -h * 0.045, w * 0.022, '#374151', null);
+  }
+
+  // --- Kart body: chunky chassis, side pods, nose stripe. ---
+  ctx.fillStyle = car.kart;
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = lw;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.34, -h * 0.3);
+  ctx.lineTo(w * 0.34, -h * 0.3);
+  ctx.lineTo(w * 0.44, -h * 0.04);
+  ctx.lineTo(-w * 0.44, -h * 0.04);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+  ctx.fillRect(-w * 0.44, -h * 0.12, w * 0.06, h * 0.08);
+  ctx.fillRect(w * 0.38, -h * 0.12, w * 0.06, h * 0.08);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+  ctx.fillRect(-w * 0.045, -h * 0.3, w * 0.09, h * 0.22);
+
+  // --- Seat back, framing the driver. ---
+  rrect(-w * 0.23, -h * 0.62, w * 0.46, h * 0.34, w * 0.05, '#374151', OUTLINE);
+
+  // --- Rear wing on struts, behind the driver: the bar is wider than the
+  // head, so its tips stick out past the helmet on both sides. ---
+  ctx.fillStyle = '#1f2937';
+  ctx.fillRect(-w * 0.3, -h * 0.68, w * 0.045, h * 0.14);
+  ctx.fillRect(w * 0.255, -h * 0.68, w * 0.045, h * 0.14);
+  rrect(-w * 0.39, -h * 0.76, w * 0.78, h * 0.09, w * 0.02, '#1f2937', OUTLINE);
+  ctx.fillStyle = car.kart;
+  ctx.fillRect(-w * 0.39, -h * 0.74, w * 0.78, h * 0.03);
+  rrect(-w * 0.41, -h * 0.78, w * 0.04, h * 0.13, w * 0.01, car.kart, OUTLINE);
+  rrect(w * 0.37, -h * 0.78, w * 0.04, h * 0.13, w * 0.01, car.kart, OUTLINE);
+
+  // --- Driver torso: shoulders in the racing suit, chest stripe, collar. ---
+  rrect(-w * 0.21, -h * 0.6, w * 0.42, h * 0.28, w * 0.06, suit, OUTLINE);
+  ctx.fillStyle = car.kart;
+  ctx.fillRect(-w * 0.21, -h * 0.48, w * 0.42, h * 0.05);
+  rrect(-w * 0.07, -h * 0.62, w * 0.14, h * 0.06, w * 0.02, '#1f2937', null);
+
+  // --- Arms reaching forward to the steering wheel, gloved hands. ---
+  const gripL = { x: -w * 0.095, y: -h * 0.44 };
+  const gripR = { x: w * 0.095, y: -h * 0.44 };
+  const arm = (sx, sy, gx, gy) => {
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = w * 0.062;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(gx, gy); ctx.stroke();
+    ctx.strokeStyle = suit; ctx.lineWidth = w * 0.042;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(gx, gy); ctx.stroke();
+  };
+  if (car.species === 'robot') {
+    // Segmented metal arms: upper arm, elbow joint, forearm.
+    for (const [sx, gx] of [[-w * 0.17, gripL.x], [w * 0.17, gripR.x]]) {
+      const mx = (sx + gx) / 2; const my = (-h * 0.54 + gripL.y) / 2;
+      ctx.strokeStyle = '#6b7280'; ctx.lineWidth = w * 0.055;
+      ctx.beginPath(); ctx.moveTo(sx, -h * 0.54); ctx.lineTo(mx, my); ctx.lineTo(gx, gripL.y); ctx.stroke();
+      disc(mx, my, w * 0.032, '#9ca3af', OUTLINE);
+    }
+  } else {
+    arm(-w * 0.17, -h * 0.54, gripL.x, gripL.y);
+    arm(w * 0.17, -h * 0.54, gripR.x, gripR.y);
+  }
+
+  // --- Steering wheel: dark ring, spokes, hub. ---
+  ctx.strokeStyle = '#1f2937'; ctx.lineWidth = w * 0.028;
+  ctx.beginPath(); ctx.arc(0, -h * 0.45, w * 0.1, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = w * 0.02;
+  ctx.beginPath();
+  ctx.moveTo(0, -h * 0.45); ctx.lineTo(0, -h * 0.45 - w * 0.09);
+  ctx.moveTo(0, -h * 0.45); ctx.lineTo(-w * 0.08, -h * 0.45 + w * 0.05);
+  ctx.moveTo(0, -h * 0.45); ctx.lineTo(w * 0.08, -h * 0.45 + w * 0.05);
+  ctx.stroke();
+  disc(0, -h * 0.45, w * 0.028, '#374151', null);
+  // Gloves gripping the wheel.
+  disc(gripL.x, gripL.y, w * 0.038, '#fff', OUTLINE);
+  disc(gripR.x, gripR.y, w * 0.038, '#fff', OUTLINE);
+
+  // --- Head, per species. Head centre (0, -0.70h), radius 0.15w. ---
+  const headY = -h * 0.7;
+  const headR = w * 0.15;
+  const helmetCap = (stripe) => {
+    // White helmet dome over the back of the head, with a centre stripe
+    // carrying the driver's number.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-headR, headY - headR * 1.05, headR * 2, headR * 0.95);
+    ctx.clip();
+    disc(0, headY, headR * 0.99, '#fff', null);
+    ctx.restore();
+    ctx.fillStyle = stripe;
+    ctx.fillRect(-w * 0.026, headY - headR * 1.02, w * 0.052, headR * 0.95);
+    ctx.fillStyle = '#1f2937';
+    ctx.font = `bold ${Math.max(8, w * 0.075)}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(car.number), 0, headY - headR * 0.55);
+  };
+
+  if (car.species === 'fox' || car.species === 'cat') {
+    const isFox = car.species === 'fox';
+    const earH = isFox ? headR * 1.05 : headR * 0.8;
+    const earW = headR * 0.62;
+    // Ears first, so their bases sit under the helmet.
+    for (const s of [-1, 1]) {
+      tri(s * headR * 0.85, headY - headR * 0.45,
+        s * headR * 0.42, headY - headR * 0.6 - earH,
+        s * headR * 0.08, headY - headR * 0.6, car.color, OUTLINE);
+      tri(s * headR * 0.62, headY - headR * 0.5,
+        s * headR * 0.42, headY - headR * 0.55 - earH * 0.62,
+        s * headR * 0.18, headY - headR * 0.62, isFox ? '#fda4af' : '#f472b6', null);
+    }
+    // Head.
+    disc(0, headY, headR, car.color, OUTLINE);
+    // Cheek tufts and muzzle.
+    tri(-headR * 1.02, headY + headR * 0.15, -headR * 0.72, headY + headR * 0.05, -headR * 0.78, headY + headR * 0.5, '#fff', null);
+    tri(headR * 1.02, headY + headR * 0.15, headR * 0.72, headY + headR * 0.05, headR * 0.78, headY + headR * 0.5, '#fff', null);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.ellipse(0, headY + headR * 0.62, headR * 0.5, headR * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+    disc(0, headY + headR * 0.52, headR * 0.16, '#1f2937', null);
+    // Eyes (the driver glances back at the race behind).
+    disc(-headR * 0.36, headY - headR * 0.05, headR * 0.15, '#fff', null);
+    disc(headR * 0.36, headY - headR * 0.05, headR * 0.15, '#fff', null);
+    disc(-headR * 0.36, headY - headR * 0.02, headR * 0.075, '#1f2937', null);
+    disc(headR * 0.36, headY - headR * 0.02, headR * 0.075, '#1f2937', null);
+    // Helmet dome over the back of the head, ears poking through.
+    helmetCap(car.kart);
+    if (car.species === 'cat') {
+      // Whiskers sticking out past the head on both sides, and a red bow.
+      ctx.strokeStyle = '#1f2937'; ctx.lineWidth = Math.max(1, w * 0.008);
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 3; i += 1) {
+          ctx.beginPath();
+          ctx.moveTo(s * headR * 0.8, headY + headR * (0.1 + i * 0.18));
+          ctx.lineTo(s * headR * 1.55, headY + headR * (0.0 + i * 0.18));
+          ctx.stroke();
+        }
+      }
+      const bx = headR * 0.55; const by = headY - headR * 1.05;
+      tri(bx - headR * 0.42, by - headR * 0.28, bx, by, bx - headR * 0.42, by + headR * 0.28, '#dc2626', OUTLINE);
+      tri(bx + headR * 0.42, by - headR * 0.28, bx, by, bx + headR * 0.42, by + headR * 0.28, '#dc2626', OUTLINE);
+      disc(bx, by, headR * 0.16, '#b91c1c', OUTLINE);
+    }
+  } else if (car.species === 'robot') {
+    // Square steel head, antenna with a glowing ball, glowing visor slit on
+    // the back, panel lines and rivets.
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(0, headY - headR * 1.05); ctx.lineTo(0, headY - headR * 1.55); ctx.stroke();
+    disc(0, headY - headR * 1.62, headR * 0.2, '#f59e0b', OUTLINE);
+    rrect(-headR * 0.95, headY - headR * 0.95, headR * 1.9, headR * 1.85, headR * 0.25, '#cbd5e1', OUTLINE);
+    // Shoulder plates.
+    rrect(-w * 0.24, -h * 0.64, w * 0.1, h * 0.1, w * 0.02, '#94a3b8', OUTLINE);
+    rrect(w * 0.14, -h * 0.64, w * 0.1, h * 0.1, w * 0.02, '#94a3b8', OUTLINE);
+    // Glowing visor slit across the back of the head.
+    ctx.fillStyle = '#22d3ee';
+    if (true) { ctx.shadowColor = '#22d3ee'; ctx.shadowBlur = 10 * u + 2; }
+    rrect(-headR * 0.72, headY - headR * 0.42, headR * 1.44, headR * 0.34, headR * 0.14, '#22d3ee', null);
+    ctx.shadowBlur = 0;
+    // Panel lines and rivets.
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = Math.max(1, w * 0.008);
+    ctx.beginPath(); ctx.moveTo(-headR * 0.95, headY + headR * 0.35); ctx.lineTo(headR * 0.95, headY + headR * 0.35); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, headY - headR * 0.95); ctx.lineTo(0, headY - headR * 0.6); ctx.stroke();
+    for (const [rx, ry] of [[-0.78, -0.78], [0.78, -0.78], [-0.78, 0.55], [0.78, 0.55]]) {
+      disc(rx * headR, headY + ry * headR, headR * 0.09, '#475569', null);
+    }
+  } else {
+    // Ghost: a pale sheet with a wavy hem, big eyes looking back over its
+    // shoulder, and a little helmet tilted on top.
+    ctx.fillStyle = '#f3e8ff';
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.moveTo(-headR, headY + headR * 0.55);
+    ctx.lineTo(-headR, headY - headR * 0.35);
+    ctx.arc(0, headY - headR * 0.35, headR, Math.PI, 0);
+    ctx.lineTo(headR, headY + headR * 0.55);
+    for (let i = 0; i < 3; i += 1) {
+      ctx.quadraticCurveTo(
+        headR - (i + 0.5) * (2 * headR / 3), headY + headR * 0.15,
+        headR - (i + 1) * (2 * headR / 3), headY + headR * 0.55,
+      );
+    }
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // Eyes and blush.
+    ctx.fillStyle = '#1f2937';
+    ctx.beginPath(); ctx.ellipse(-headR * 0.36, headY - headR * 0.3, headR * 0.14, headR * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(headR * 0.36, headY - headR * 0.3, headR * 0.14, headR * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    disc(-headR * 0.3, headY - headR * 0.4, headR * 0.05, '#fff', null);
+    disc(headR * 0.42, headY - headR * 0.4, headR * 0.05, '#fff', null);
+    disc(-headR * 0.55, headY + headR * 0.05, headR * 0.1, '#f9a8d4', null);
+    disc(headR * 0.55, headY + headR * 0.05, headR * 0.1, '#f9a8d4', null);
+    // Little helmet, tilted.
+    ctx.save();
+    ctx.translate(0, headY - headR * 1.0);
+    ctx.rotate(0.35);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(0, 0, headR * 0.55, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = lw; ctx.stroke();
+    ctx.fillStyle = car.kart;
+    ctx.fillRect(-w * 0.02, -headR * 0.55, w * 0.04, headR * 0.55);
+    ctx.restore();
+  }
+
+  // Number plate on the back of the kart.
+  rrect(-w * 0.11, -h * 0.27, w * 0.22, h * 0.19, w * 0.02, '#fff', OUTLINE);
   ctx.fillStyle = '#1f2937';
   ctx.font = `bold ${Math.max(8, w * 0.13)}px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(car.number), 0, -h * 0.32);
+  ctx.fillText(String(car.number), 0, -h * 0.175);
   // Taillights, glowing when braking.
   ctx.fillStyle = braking ? '#ff1744' : '#ef4444';
   if (braking) { ctx.shadowColor = '#ff1744'; ctx.shadowBlur = 12 * u; }
-  roundRect(ctx, -w * 0.4, -h * 0.2, w * 0.1, h * 0.09, w * 0.02);
-  ctx.fill();
-  roundRect(ctx, w * 0.3, -h * 0.2, w * 0.1, h * 0.09, w * 0.02);
-  ctx.fill();
+  rrect(-w * 0.4, -h * 0.2, w * 0.1, h * 0.09, w * 0.02, braking ? '#ff1744' : '#ef4444', null);
+  rrect(w * 0.3, -h * 0.2, w * 0.1, h * 0.09, w * 0.02, braking ? '#ff1744' : '#ef4444', null);
   ctx.shadowBlur = 0;
   ctx.restore();
 }
