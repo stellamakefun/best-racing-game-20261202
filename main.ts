@@ -5,18 +5,23 @@
 // beside this file to /output and writes /output/dossier.json, the summary the
 // judge reads, with the vendored make.fun library.
 //
-// The game: a top-down night race around a coastal cliff circuit. Four cars,
-// three laps, checkpoints that stop infield cutting from counting, boost pads,
-// a countdown start, lap and best times, and a finish screen. Keyboard and mouse.
-// The track is a proper road course: a long start straight, a fast cliff-side
-// sweeper, a tight hairpin, S-curves and a sharp left-hander, with floodlights,
-// a grandstand, a billboard, skid marks and corner names. The screenshots in
+// The game: a bright pseudo-3D kart race around a coastal circuit, in the
+// style of the classic arcade kart racers but with original characters — Pip
+// the fox, Bolt the robot, Mimi the cat and Boo the ghost. Four karts, three
+// laps, item boxes that hand out mushrooms, drift boosts, a countdown start,
+// lap and best times, and a finish screen. Keyboard and mouse. The road is a
+// hand-written segment renderer (vanilla canvas 2D, no library, no network):
+// a long start straight under a MAKE.FUN arch, a fast cliff-side sweeper, a
+// tight hairpin, S-curves and a sharp left-hander, with palm trees, balloons,
+// floodlights, a grandstand and a billboard along the road. The screenshots in
 // screenshots/ are real renders of this game's own code: 1-start is the title
 // screen, 2-play is lap 2 on the cliff sweeper, 3-twisty is lap 2 in the
 // S-curves, 4-end is the finish screen after a won race (all staged with
 // ?shot= in the page's URL).
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
+// Controls: arrows/WASD to drive, Space to use a held mushroom (or a plain
+// boost), steer hard in a turn to charge a drift boost, R to restart, P to pause.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 

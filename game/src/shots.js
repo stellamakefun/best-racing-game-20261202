@@ -1,49 +1,44 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one plays the real rules
-// forward from a fresh world for a fixed number of steps, steered by a simple
-// autopilot (pure pursuit of a point ahead on the racing line, braking for the
-// hairpin), so the frame is what a short game really looks like and the same seed
-// always gives the same frame.
-import { STEP } from './config.js';
-import { bendAhead, headingAt, pointAhead, TRACK } from './track.js';
+// The screenshot scenes behind ?shot=start|play|twisty|end. Each one plays the
+// real rules forward from a fresh world for a fixed distance, steered by a
+// simple autopilot (hold the middle of the road, lean into the bend ahead,
+// brake for the hairpin), so the frame is what a short game really looks like
+// and the same seed always gives the same frame.
+import { MAX_SPEED, PLAYER_Z, STEP } from './config.js';
+import { TRACK, bendAhead, curveAt } from './track.js';
 import { startRace, stepWorld, SCREEN_FINISH, SCREEN_PLAY, SCREEN_TITLE } from './world.js';
 
 const START_SECONDS = 4;
 const END_LIMIT_SECONDS = 300;
-/** The play and twisty scenes stop by lap progress, not by the clock, so the
+/** The play and twisty scenes stop by distance, not by the clock, so the
  * frame lands on the same piece of road whatever the lap time is: play stops
- * a quarter of the way into lap 2 (the cliff sweeper), twisty halfway into
- * lap 2 (the S-curves). */
+ * a quarter of the way into lap 2 (the cliff sweeper), twisty just past
+ * halfway into lap 2 (the S-curves). */
 const PLAY_TARGET_LAPS = 1.25;
-const TWISTY_TARGET_LAPS = 1.55;
+const TWISTY_TARGET_LAPS = 1.62;
 const SCENE_LIMIT_SECONDS = 120;
 
-/** Steer toward a point ahead on the centreline; brake when a sharp bend is coming.
- * `skill` 2 brakes later and boosts more: the finish scene's driver.
- * The bend is read over a short look-ahead (a curvature measure: on the cliff
- * sweeper it is ~0.34, in the hairpin ~1), and the driver only boosts when the
- * road ahead stays straight for 350 px, so it never carries boost speed into
- * a corner and runs wide off the road. */
+/** Steer toward the middle of the road, leaning into the bend ahead; brake
+ * when a sharp bend is coming. `skill` 2 brakes later and boosts more: the
+ * finish scene's driver. The driver only boosts when the road ahead stays
+ * straight, so it never carries boost speed into a corner and runs wide. */
 export function autopilot(world, skill) {
   const car = world.player;
-  const bendNear = bendAhead(car.s, 120);
-  const bendFar = bendAhead(car.s, 350);
-  // A short look-ahead in the bends: a long one aims across the infield and
-  // the car cuts the corner (on the sweeper a 125 px look-ahead drifts the car
-  // 100 px off the road). On the straights it can look further ahead.
-  const look = pointAhead(car.s, bendNear > 0.25 ? 55 + car.speed * 0.06 : 90 + car.speed * 0.1, 0);
-  const want = Math.atan2(look.y - car.y, look.x - car.x);
-  let dh = want - car.heading;
-  while (dh > Math.PI) dh -= 2 * Math.PI;
-  while (dh < -Math.PI) dh += 2 * Math.PI;
-  const cap = bendNear > 0.7 ? (skill === 2 ? 130 : 100)
-    : bendNear > 0.45 ? (skill === 2 ? 155 : 130)
-    : bendNear > 0.3 ? 165 : 215;
-  const tooFast = car.speed > cap;
+  const curveNear = curveAt(car.z + PLAYER_Z + 1200);
+  const curveFar = curveAt(car.z + PLAYER_Z + 6000);
+  const bendFar = bendAhead(car.z + PLAYER_Z, 6000);
+  const speedPercent = car.speed / MAX_SPEED;
+  // Lean into the bend: aim a little to the inside of the curve ahead.
+  const target = Math.max(-0.6, Math.min(0.6, -curveNear * 0.12));
+  const steer = Math.max(-1, Math.min(1, (target - car.offset) * 2.2));
+  const cap = Math.abs(curveNear) > 4 ? (skill === 2 ? 0.62 : 0.5)
+    : Math.abs(curveNear) > 2.5 ? (skill === 2 ? 0.78 : 0.66)
+    : Math.abs(curveNear) > 1 ? 0.88 : 1;
+  const tooFast = speedPercent > cap;
   return {
-    steer: Math.max(-1, Math.min(1, dh * 3.5)),
+    steer,
     throttle: tooFast ? 0 : 1,
     brake: tooFast ? 1 : 0,
-    boost: bendFar < (skill === 2 ? 0.45 : 0.35) && car.speed > 90 && car.speed < 200,
+    boost: bendFar < (skill === 2 ? 0.4 : 0.3) && Math.abs(curveFar) < 1 && speedPercent > 0.45 && speedPercent < 0.95,
   };
 }
 
@@ -53,7 +48,7 @@ export function autopilot(world, skill) {
  */
 export function stageShot(name, world) {
   if (name !== 'play' && name !== 'twisty' && name !== 'end') {
-    // Title screen, cars on the grid, a few seconds of the countdown already run.
+    // Title screen, karts on the grid, a few seconds of the countdown already run.
     startRace(world);
     world.screen = SCREEN_TITLE;
     world.time = 0;
@@ -78,7 +73,7 @@ export function stageShot(name, world) {
   const target = (name === 'twisty' ? TWISTY_TARGET_LAPS : PLAY_TARGET_LAPS) * TRACK.length;
   for (let i = 0; i < SCENE_LIMIT_SECONDS / STEP; i += 1) {
     stepWorld(world, autopilot(world, 1), STEP);
-    if (world.player.s >= target) break;
+    if (world.player.z >= target) break;
   }
   return SCREEN_PLAY;
 }

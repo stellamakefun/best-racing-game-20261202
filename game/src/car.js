@@ -1,143 +1,141 @@
-// Car physics: one car, player or rival. The player steers with a heading and a
-// speed; rivals follow the centreline with a lateral offset and a target speed.
-import { PLAYER, STEP } from './config.js';
-import { bendAhead, headingAt, lateralOffset, nearestSample, onRoad, pointAhead, TRACK } from './track.js';
+// Kart physics: one kart, player or rival. A kart lives on the road, not in
+// free space: `z` is its total distance along the track (it only grows, so a
+// lap is distance travelled and cutting is impossible), and `offset` is where
+// it sits across the road in road widths (-1 is the left edge, +1 the right;
+// past that is off the road, on the grass). Speed is in world units a second.
+import {
+  ACCEL, BRAKE_DECEL, CENTRIFUGAL, COAST_DECEL, DRIFT_BOOST_SECONDS,
+  DRIFT_CHARGE_SECONDS, MAX_SPEED, MUSHROOM_SECONDS, OFFROAD_DECEL,
+  OFFROAD_LIMIT, SPACE_BOOST_COOLDOWN, SPACE_BOOST_SECONDS, BOOST_ADD,
+} from './config.js';
+import { curveAt } from './track.js';
 
-/** A fresh car at progress `s` on the centreline, facing along it. */
-export function makeCar(s, offset, color, name, number) {
-  const p = pointAhead(s, 0, offset);
+/** A fresh kart at distance `z` along the track, at `offset` across the road. */
+export function makeCar(z, offset, color, name, number, species, kart) {
   return {
-    x: p.x,
-    y: p.y,
-    heading: Math.atan2(p.ty, p.tx),
-    speed: 0,
-    s,
+    z,
     offset,
+    speed: 0,
     color,
+    kart: kart ?? color,
     name: name ?? '',
     number: number ?? 0,
+    species: species ?? 'fox',
     boost: 0,
     boostCooldown: 0,
+    drift: 0,
+    driftBoost: 0,
+    driftDir: 0,
     offRoad: false,
-    scrape: 0,
+    item: null,
+    itemFlash: 0,
+    bump: 0,
   };
 }
 
-/**
- * One physics step for the player's car.
- * `drive` is { steer: -1..1, throttle: 0..1, brake: 0..1, boost: boolean }.
- */
+/** One physics step for the player's kart. `drive` is
+ * { steer: -1..1, throttle: 0..1, brake: 0..1, boost: boolean }. */
 export function stepPlayerCar(car, drive, dt) {
-  const road = onRoad(car.x, car.y);
-  car.offRoad = !road;
-  // Steering bites only when moving, and less at very high speed.
-  const speedFactor = Math.min(1, Math.abs(car.speed) / 120);
-  const steerRate = PLAYER.steer * speedFactor * (1 - 0.25 * Math.min(1, Math.abs(car.speed) / PLAYER.maxSpeed));
-  car.heading += drive.steer * steerRate * dt * (car.speed >= 0 ? 1 : -1);
-  if (drive.throttle > 0) car.speed += PLAYER.accel * drive.throttle * dt;
-  if (drive.brake > 0) {
-    if (car.speed > 5) car.speed -= PLAYER.brake * drive.brake * dt;
-    else car.speed -= PLAYER.accel * 0.45 * drive.brake * dt; // reverse
+  const segCurve = curveAt(car.z);
+  const speedPercent = car.speed / MAX_SPEED;
+  car.offRoad = Math.abs(car.offset) > 1;
+  // Steering: the kart moves across the road, faster when it is going faster.
+  // A curve throws it outward, so the driver has to steer into the bend.
+  const dx = dt * 2.2 * speedPercent;
+  car.offset += drive.steer * dx;
+  car.offset -= dx * speedPercent * segCurve * CENTRIFUGAL;
+  // Off the road the kart can run onto the grass, but only so far, and it
+  // crawls there.
+  if (car.offset < -2.2) car.offset = -2.2;
+  if (car.offset > 2.2) car.offset = 2.2;
+  // Speed: throttle, brake, coasting, and the off-road drag.
+  if (drive.throttle > 0) car.speed += ACCEL * drive.throttle * dt;
+  else car.speed += COAST_DECEL * dt;
+  if (drive.brake > 0) car.speed += BRAKE_DECEL * drive.brake * dt;
+  if (car.offRoad && car.speed > OFFROAD_LIMIT) car.speed += OFFROAD_DECEL * dt;
+  // Drifting: steering hard in a turn charges a boost; easing off the wheel
+  // with a full charge fires a mini-boost, with sparks while it charges.
+  const steeringHard = Math.abs(drive.steer) > 0.6 && speedPercent > 0.45;
+  if (steeringHard) {
+    if (car.driftDir === 0) car.driftDir = Math.sign(drive.steer);
+    car.drift = Math.min(DRIFT_CHARGE_SECONDS + 0.4, car.drift + dt);
+  } else if (car.drift >= DRIFT_CHARGE_SECONDS && car.driftDir !== 0) {
+    car.driftBoost = DRIFT_BOOST_SECONDS;
+    car.drift = 0;
+    car.driftDir = 0;
+  } else {
+    car.drift = Math.max(0, car.drift - dt * 2);
+    car.driftDir = 0;
   }
-  // Rolling drag, and heavy drag off the road.
-  car.speed -= car.speed * (road ? 0.22 : 1.6) * dt;
-  if (!road) car.speed -= car.speed * PLAYER.offRoadDrag * dt;
-  if (car.speed < -PLAYER.reverseMax) car.speed = -PLAYER.reverseMax;
-  // Boost: a short shove, then a cooldown.
+  if (car.driftBoost > 0) {
+    car.driftBoost -= dt;
+    car.speed += BOOST_ADD * 0.7 * dt;
+  }
+  // Boost: Space spends a held mushroom for a big shove, or, with no item, a
+  // small one on a cooldown.
   car.boostCooldown = Math.max(0, car.boostCooldown - dt);
-  if (drive.boost && car.boostCooldown <= 0 && car.boost <= 0 && car.speed > 20) {
-    car.boost = PLAYER.boostSeconds;
-    car.boostCooldown = PLAYER.boostCooldown;
+  if (drive.boost && car.boost <= 0 && car.speed > MAX_SPEED * 0.1) {
+    if (car.item === 'mushroom') {
+      car.item = null;
+      car.boost = MUSHROOM_SECONDS;
+    } else if (car.boostCooldown <= 0) {
+      car.boost = SPACE_BOOST_SECONDS;
+      car.boostCooldown = SPACE_BOOST_COOLDOWN;
+    }
   }
   if (car.boost > 0) {
     car.boost -= dt;
-    car.speed += PLAYER.boostAdd * dt;
+    car.speed += BOOST_ADD * dt;
   }
-  const top = PLAYER.maxSpeed + (car.boost > 0 ? PLAYER.boostAdd * 0.4 : 0);
+  const top = MAX_SPEED + (car.boost > 0 || car.driftBoost > 0 ? BOOST_ADD * 0.5 : 0);
   if (car.speed > top) car.speed = top;
-  car.x += Math.cos(car.heading) * car.speed * dt;
-  car.y += Math.sin(car.heading) * car.speed * dt;
-  // The arena wall: a car that leaves the field stops dead against it.
-  if (car.x < -60 || car.x > 1340 || car.y < -60 || car.y > 780) {
-    car.x = Math.max(-60, Math.min(1340, car.x));
-    car.y = Math.max(-60, Math.min(780, car.y));
-    car.speed = 0;
-  }
-  // Scrape: how hard the car is rubbing the edge of the road, for the renderer.
-  const lat = Math.abs(lateralOffset(car.x, car.y));
-  car.scrape = Math.max(0, Math.min(1, (lat - (TRACK.roadHalf - 6)) / 10));
-  // Lap progress: the nearest centreline sample, unwrapped against the car's
-  // progress modulo one lap, so it only grows (or shrinks when reversing).
-  // Clamped to what the car actually travelled, so a nearest-sample jump to a
-  // parallel piece of road cannot teleport the car along the track.
-  const near = nearestSample(car.x, car.y);
-  const base = ((car.s % TRACK.length) + TRACK.length) % TRACK.length;
-  let ds = near.sample.s - base;
-  if (ds > TRACK.length / 2) ds -= TRACK.length;
-  if (ds < -TRACK.length / 2) ds += TRACK.length;
-  const maxDs = Math.abs(car.speed) * dt + 30;
-  car.s += Math.max(-maxDs, Math.min(maxDs, ds));
+  if (car.speed < 0) car.speed = 0;
+  car.bump = Math.max(0, car.bump - dt * 3);
+  car.itemFlash = Math.max(0, car.itemFlash - dt);
+  car.z += car.speed * dt;
   return car;
 }
 
-/** One step for a rival car: pure pursuit of a point ahead on the centreline. */
+/** One step for a rival kart: it chases its target speed, slows for bends,
+ * weaves gently, and never leaves the road. */
 export function stepRivalCar(car, targetSpeed, dt, time) {
-  // Rubber-banding: a rival a long way behind the player hurries a little.
-  const bend = bendAhead(car.s, 140);
-  let want = targetSpeed * (bend > 0.55 ? 0.72 : bend > 0.35 ? 0.85 : 1);
+  const bend = Math.abs(curveAt(car.z));
+  let want = targetSpeed * (bend > 4 ? 0.62 : bend > 2.5 ? 0.8 : bend > 1 ? 0.92 : 1);
   if (car.rubberBand) want *= car.rubberBand;
-  const accel = want > car.speed ? 400 : 700;
-  car.speed += Math.max(-accel * dt, Math.min(accel * dt, want - car.speed));
-  // Gentle weave so the three rivals do not sit in a line.
-  const weave = Math.sin(time * 0.7 + car.weavePhase) * 6;
-  // A short look-ahead in the bends, as for the autopilot: a long one aims
-  // across the infield and the car cuts the corner off the road.
-  const look = pointAhead(car.s, bend > 0.3 ? 60 + car.speed * 0.08 : 100 + car.speed * 0.15, car.offset + weave);
-  const wantHeading = Math.atan2(look.y - car.y, look.x - car.x);
-  let dh = wantHeading - car.heading;
-  while (dh > Math.PI) dh -= 2 * Math.PI;
-  while (dh < -Math.PI) dh += 2 * Math.PI;
-  car.heading += Math.max(-3.2 * dt, Math.min(3.2 * dt, dh));
-  car.x += Math.cos(car.heading) * car.speed * dt;
-  car.y += Math.sin(car.heading) * car.speed * dt;
-  // Lap progress from where the car actually is, as for the player: advancing
-  // s blindly by speed lets a shoved car run ahead of its own position, and
-  // its look-ahead point then jumps across the infield and it cuts the corner.
-  const near = nearestSample(car.x, car.y);
-  const base = ((car.s % TRACK.length) + TRACK.length) % TRACK.length;
-  let ds = near.sample.s - base;
-  if (ds > TRACK.length / 2) ds -= TRACK.length;
-  if (ds < -TRACK.length / 2) ds += TRACK.length;
-  const maxDs = Math.abs(car.speed) * dt + 30;
-  car.s += Math.max(-maxDs, Math.min(maxDs, ds));
+  const accel = want > car.speed ? ACCEL * 0.9 : BRAKE_DECEL * 0.5;
+  car.speed += Math.max(accel * dt, Math.min(-accel * dt, want - car.speed));
+  if (car.speed < 0) car.speed = 0;
+  // Weave toward a racing line that leans into the bend.
+  const lean = -curveAt(car.z) * 0.09;
+  const weave = Math.sin(time * 0.6 + car.weavePhase) * 0.18;
+  const wantOffset = Math.max(-0.8, Math.min(0.8, (car.baseOffset ?? 0) + lean + weave));
+  car.offset += Math.max(-1.6 * dt, Math.min(1.6 * dt, wantOffset - car.offset));
+  car.z += car.speed * dt;
   return car;
 }
 
-/** Push two cars apart when they overlap, so the field stays honest. A bump costs
- * both cars a little speed, but never drags one along with the other. */
+/** Push two karts apart when they overlap: a bump costs speed, and the
+ * shoved kart is pushed sideways, never dragged along. */
 export function separateCars(a, b) {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const d = Math.hypot(dx, dy);
-  const min = 30;
-  if (d > 0.01 && d < min) {
-    const push = (min - d) / 2;
-    const nx = dx / d;
-    const ny = dy / d;
-    a.x -= nx * push;
-    a.y -= ny * push;
-    b.x += nx * push;
-    b.y += ny * push;
-    a.speed *= 0.97;
-    b.speed *= 0.97;
-  }
+  const dz = b.z - a.z;
+  if (Math.abs(dz) > 700) return;
+  const dOff = b.offset - a.offset;
+  if (Math.abs(dOff) > 0.42) return;
+  const push = dOff >= 0 ? 0.25 : -0.25;
+  a.offset -= push;
+  b.offset += push;
+  a.speed *= 0.94;
+  b.speed *= 0.94;
+  a.bump = 0.4;
+  b.bump = 0.4;
 }
 
-/** Reset a car to the start line, facing along the road. */
-export function resetCar(car, s, offset) {
-  const fresh = makeCar(s, offset, car.color, car.name, car.number);
+/** Reset a kart to the start line. */
+export function resetCar(car, z, offset) {
+  const fresh = makeCar(z, offset, car.color, car.name, car.number, car.species, car.kart);
   fresh.weavePhase = car.weavePhase ?? 0;
   fresh.rubberBand = car.rubberBand;
+  fresh.baseOffset = car.baseOffset;
   Object.assign(car, fresh);
   return car;
 }

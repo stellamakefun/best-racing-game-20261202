@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-racing-game-20261202-2000/stellamakefun/best-racing-game-20261202/rank.svg)](https://make.fun/bounty/best-racing-game-20261202-2000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
 [![reward](https://make.fun/badge/best-racing-game-20261202-2000/stellamakefun/best-racing-game-20261202/reward.svg)](https://make.fun/bounty/best-racing-game-20261202-2000?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
 
-Neon Coast Grand Prix: a top-down night race around a coastal cliff circuit, built for make.fun's "Make the best racing game" bounty. Four cars, three laps, checkpoints that stop infield cutting from counting, boost pads on the straights, a countdown start, lap and best times, and a finish screen with your total time. The circuit is a proper road course: a long start straight, a fast cliff-side sweeper, a tight hairpin, S-curves and a sharp left-hander, lit by floodlights with a grandstand, a billboard and skid marks.
+Neon Coast Grand Prix: a bright pseudo-3D kart race around a coastal circuit, built for make.fun's "Make the best racing game" bounty. Four original characters — Pip the fox, Bolt the robot, Mimi the cat and Boo the ghost — race three laps in karts, through item boxes that hand out mushrooms, with drift boosts in the turns. The road is a hand-written segment renderer (vanilla canvas 2D, no library, no network): a long start straight under a MAKE.FUN arch, a fast cliff-side sweeper, a tight hairpin, S-curves and a sharp left-hander, with palm trees, balloons, floodlights, a grandstand and a billboard along the road.
 
 ## Run it
 
@@ -16,8 +16,8 @@ Then open http://localhost:8080 in a desktop browser. No build step, no network.
 
 ## Play
 
-- ↑ / W accelerate, ↓ / S brake and reverse, ← → / A D steer
-- SPACE boost (watch the meter), R reset, P pause
+- ↑ / W accelerate, ↓ / S brake, ← → / A D steer
+- SPACE use a held mushroom (or a plain boost), steer hard in a turn to charge a drift boost, R reset, P pause
 - Click the buttons, too: RACE to start, II to pause, RACE AGAIN at the finish
 
 ---

@@ -1,7 +1,8 @@
-// The race itself: laps, checkpoints, times, positions and the finish.
-// A lap only counts after the car has passed all three checkpoints, so cutting
-// across the infield never counts.
-import { LAPS, PLAYER, RIVALS } from './config.js';
+// The race itself: laps, checkpoints, times, positions, items and the finish.
+// A lap is distance travelled along the road, so the kart is always on the
+// road and cutting is impossible; a lap still only counts after the kart has
+// passed the quarter, half and three-quarter marks of that lap.
+import { ITEM_BOX_FRACTIONS, LAPS, MAX_SPEED, PLAYER_CHAR, RIVALS } from './config.js';
 import { TRACK } from './track.js';
 import { makeCar, resetCar, separateCars, stepPlayerCar, stepRivalCar } from './car.js';
 
@@ -23,26 +24,18 @@ export function mulberry32(seed) {
   };
 }
 
-/** A fresh race: player on the grid, three rivals just ahead and behind. */
+/** A fresh race: the player on the grid, three rivals just ahead and behind. */
 export function makeWorld(seed) {
-  const rng = mulberry32(seed ?? 1);
-  const grid = [
-    { s: -14, offset: -20 },
-    { s: -14, offset: 20 },
-    { s: -54, offset: -20 },
-    { s: -54, offset: 20 },
-  ];
-  const player = makeCar(grid[0].s, grid[0].offset, '#22d3ee', 'YOU', PLAYER.number);
+  const player = makeCar(0, -0.4, PLAYER_CHAR.color, 'YOU', PLAYER_CHAR.number, PLAYER_CHAR.species, PLAYER_CHAR.kart);
   const rivals = RIVALS.map((r, i) => {
-    const car = makeCar(grid[i + 1].s, grid[i + 1].offset, r.color, r.name, r.number);
-    car.targetSpeed = r.speed;
+    const car = makeCar((i === 0 ? 700 : -700 - i * 300), r.offset, r.color, r.name, r.number, r.species, r.kart);
+    car.targetSpeed = r.speed * MAX_SPEED;
     car.weavePhase = i * 2.1;
-    car.offset = grid[i + 1].offset;
+    car.baseOffset = r.offset;
     return car;
   });
   return {
     seed: seed ?? 1,
-    rng,
     screen: SCREEN_TITLE,
     countdown: 0,
     time: 0,
@@ -54,29 +47,12 @@ export function makeWorld(seed) {
     checkpoints: [false, false, false],
     player,
     rivals,
-    wrongWay: 0,
     finished: false,
     finishOrder: [],
     bestTotal: null,
     message: '',
     messageUntil: 0,
-    scenery: makeScenery(rng),
   };
-}
-
-/** Trees, stands, lights and boats placed once, off the road, from the seeded rng. */
-function makeScenery(rng) {
-  const trees = [];
-  const lights = [];
-  const boats = [];
-  for (let i = 0; i < 90; i += 1) {
-    const x = rng() * 1280;
-    const y = rng() * 720;
-    if (y > 620 && x > 980) boats.push({ x, y, a: rng() * Math.PI * 2 });
-    else if (rng() < 0.5) trees.push({ x, y, r: 7 + rng() * 9 });
-    else lights.push({ x, y, r: 1 + rng() * 2 });
-  }
-  return { trees, lights, boats };
 }
 
 function checkpointIndex(progress) {
@@ -85,6 +61,15 @@ function checkpointIndex(progress) {
   if (f >= 0.5) return 1;
   if (f >= 0.25) return 0;
   return -1;
+}
+
+/** All the item boxes come back at the start of a lap. */
+export function resetItemBoxes() {
+  for (const seg of TRACK.segments) {
+    for (const sprite of seg.sprites) {
+      if (sprite.type === 'item') sprite.taken = false;
+    }
+  }
 }
 
 /** Start the countdown, then the race. */
@@ -100,15 +85,10 @@ export function startRace(world) {
   world.checkpoints = [false, false, false];
   world.finished = false;
   world.finishOrder = [];
-  world.wrongWay = 0;
-  const grid = [
-    { s: -14, offset: -20 },
-    { s: -14, offset: 20 },
-    { s: -54, offset: -20 },
-    { s: -54, offset: 20 },
-  ];
-  resetCar(world.player, grid[0].s, grid[0].offset);
-  world.rivals.forEach((car, i) => resetCar(car, grid[i + 1].s, grid[i + 1].offset));
+  resetItemBoxes();
+  resetCar(world.player, 0, -0.4);
+  const grid = [700, -700, -1000];
+  world.rivals.forEach((car, i) => resetCar(car, grid[i], RIVALS[i].offset));
 }
 
 /** One fixed step of the race. `drive` is the player's input; empty during the countdown. */
@@ -125,19 +105,33 @@ export function stepWorld(world, drive, dt) {
   if (world.screen !== SCREEN_PLAY) return;
   world.time += dt;
   const player = world.player;
-  const beforeS = player.s;
+  const beforeZ = player.z;
   stepPlayerCar(player, drive, dt);
-  // Wrong way: progress shrinking for a while.
-  if (player.s < beforeS - 0.5 && Math.abs(player.speed) > 30) world.wrongWay += dt;
-  else world.wrongWay = Math.max(0, world.wrongWay - dt * 2);
-  // Checkpoints, then the line.
-  const lapProgress = ((player.s % TRACK.length) + TRACK.length) % TRACK.length;
+  // Item boxes: drive through one and it gives a mushroom. The box is a
+  // sprite on a segment near the kart, on a matching line across the road.
+  if (player.item === null) {
+    for (const f of ITEM_BOX_FRACTIONS) {
+      const boxZ = f * TRACK.length + Math.floor(player.z / TRACK.length) * TRACK.length;
+      if (Math.abs(player.z - boxZ) < 500) {
+        const seg = TRACK.segments[Math.floor(f * TRACK.count)];
+        const box = seg.sprites.find((s) => s.type === 'item' && !s.taken && Math.abs(s.offset - player.offset) < 0.55);
+        if (box) {
+          box.taken = true;
+          player.item = 'mushroom';
+          player.itemFlash = 1.2;
+          world.message = 'GOT A MUSHROOM!  SPACE TO USE IT';
+          world.messageUntil = world.time + 1.4;
+        }
+      }
+    }
+  }
+  // Checkpoints, then the line. The kart is always on the road, so a lap is
+  // distance: crossing a whole lap with every checkpoint hit counts it.
+  const lapProgress = ((player.z % TRACK.length) + TRACK.length) % TRACK.length;
   const cp = checkpointIndex(lapProgress);
   if (cp >= 0) world.checkpoints[cp] = true;
-  const crossed = Math.floor(player.s / TRACK.length);
-  const prevCrossed = Math.floor(beforeS / TRACK.length);
-  // crossed >= 1: the first crossing (from the grid, behind the line, to lap 1) is
-  // the race start, not a lap.
+  const crossed = Math.floor(player.z / TRACK.length);
+  const prevCrossed = Math.floor(beforeZ / TRACK.length);
   if (crossed > prevCrossed && crossed >= 1) {
     if (world.checkpoints.every(Boolean)) {
       const lapTime = world.time - world.lapStart;
@@ -145,6 +139,7 @@ export function stepWorld(world, drive, dt) {
       if (world.bestLap === null || lapTime < world.bestLap) world.bestLap = lapTime;
       world.lap += 1;
       world.checkpoints = [false, false, false];
+      resetItemBoxes();
       if (world.lap > LAPS) {
         world.totalTime = world.time;
         world.finished = true;
@@ -156,8 +151,6 @@ export function stepWorld(world, drive, dt) {
         world.messageUntil = world.time + 1.2;
       }
     } else {
-      // Crossed the line without the checkpoints: the lap does not count, and the
-      // driver has to go around again. Progress keeps running; only the lap is lost.
       world.message = 'MISSED A CHECKPOINT — LAP NOT COUNTED';
       world.messageUntil = world.time + 1.6;
       world.checkpoints = [false, false, false];
@@ -170,21 +163,21 @@ export function stepWorld(world, drive, dt) {
     car.rubberBand = place >= 3 ? 1.06 : place === 1 ? 0.97 : 1;
     stepRivalCar(car, car.targetSpeed, dt, world.time);
   });
-  // Bump the cars apart.
+  // Bump the karts apart when they overlap.
   const cars = [player, ...world.rivals];
   for (let i = 0; i < cars.length; i += 1) {
     for (let j = i + 1; j < cars.length; j += 1) separateCars(cars[i], cars[j]);
   }
   // A rival that finishes first still lets the player finish their race.
-  if (world.rivals.some((car) => car.s >= TRACK.length * LAPS) && !world.finishOrder.includes('RIVAL')) {
+  if (world.rivals.some((car) => car.z >= TRACK.length * LAPS) && !world.finishOrder.includes('RIVAL')) {
     world.finishOrder.push('RIVAL');
   }
 }
 
-/** The running order, by total progress along the track. */
+/** The running order, by total distance along the track. */
 export function raceOrder(world) {
   const cars = [world.player, ...world.rivals];
-  return [...cars].sort((a, b) => b.s - a.s);
+  return [...cars].sort((a, b) => b.z - a.z);
 }
 
 /** The player's place, 1 to 4. */

@@ -90,14 +90,17 @@ function tick() {
       // Private browsing: no best time kept.
     }
   }
-  engineSound(sound, world.player.speed, world.player.offRoad, world.player.boost);
+  engineSound(sound, world.player.speed * 0.02, world.player.offRoad, world.player.boost);
+  // The renderer leans the kart with the steering and lights the brakes.
+  world.steerVisual = drive.steer;
+  world.braking = drive.brake > 0;
   // Buttons and keys, by screen.
   if (world.screen === SCREEN_TITLE) {
     const clicked = consumeClick(input);
     if (consumePress(input, 'enter') || (clicked && buttonsFor(world).some((b) => mouseIn(input, b.x, b.y, b.w, b.h)))) {
       ensureSound(sound);
       resetRace();
-      setStatus('Race started. Three laps of the Neon Coast circuit.');
+      setStatus('Race started. Three laps of the Neon Coast kart circuit.');
     }
   } else if (world.screen === SCREEN_PLAY) {
     if (consumePress(input, 'pause')) {
@@ -117,7 +120,7 @@ function tick() {
     const clicked = consumeClick(input);
     if (consumePress(input, 'reset') || consumePress(input, 'enter') || (clicked && buttonsFor(world).some((b) => mouseIn(input, b.x, b.y, b.w, b.h)))) {
       resetRace();
-      setStatus('Race started. Three laps of the Neon Coast circuit.');
+      setStatus('Race started. Three laps of the Neon Coast kart circuit.');
     }
   } else if (world.screen === SCREEN_COUNTDOWN) {
     stepWorld(world, { steer: 0, throttle: 0, brake: 0, boost: false }, STEP);
