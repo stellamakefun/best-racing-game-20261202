@@ -1,7 +1,7 @@
 // Everything on screen: the night circuit, the cars, the HUD and the screens.
 // The playfield is a fixed 1280x720 logical area; the canvas is scaled to fit.
 import { BOOST_PADS, FIELD, FONT, LAPS, PALETTE, PLAYER } from './config.js';
-import { TRACK } from './track.js';
+import { TRACK, nearestSample, sampleAt, sampleIndexAt } from './track.js';
 import { formatTime, playerPlace, SCREEN_COUNTDOWN, SCREEN_FINISH, SCREEN_PAUSE, SCREEN_PLAY, SCREEN_TITLE } from './world.js';
 import { mulberry32 } from './world.js';
 
@@ -60,7 +60,12 @@ function drawBackground(ctx) {
     ctx.fillRect(s.x, s.y, s.r, s.r);
   }
   ctx.globalAlpha = 1;
-  // The sea, bottom right: a dark bay with moonlight ripples.
+  // The sea, bottom right: a dark bay with moonlight ripples. A sand crescent
+  // sits between the bay and the cliff-side sweeper.
+  ctx.fillStyle = PALETTE.sand;
+  ctx.beginPath();
+  ctx.ellipse(1150, 640, 150, 105, -0.35, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = PALETTE.sea;
   ctx.beginPath();
   ctx.moveTo(980, 720);
@@ -83,6 +88,27 @@ function drawBackground(ctx) {
   ctx.beginPath();
   ctx.ellipse(640, 380, 330, 190, -0.12, 0, Math.PI * 2);
   ctx.fill();
+  // A low hill in the infield, drawn as contour rings, so the middle of the
+  // circuit reads as raised ground instead of flat lawn.
+  ctx.strokeStyle = 'rgba(23, 80, 60, 0.55)';
+  ctx.lineWidth = 2;
+  for (const r of [64, 44, 24]) {
+    ctx.beginPath();
+    ctx.ellipse(800, 450, r, r * 0.62, -0.2, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // Rocks on the cliff edge beside the sweeper.
+  ctx.fillStyle = PALETTE.rock;
+  for (const [rx, ry, rr] of [[1120, 480, 15], [1152, 432, 11], [1082, 556, 12], [1168, 540, 9]]) {
+    ctx.beginPath();
+    ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#4b5266';
+    ctx.beginPath();
+    ctx.arc(rx - rr * 0.25, ry - rr * 0.3, rr * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = PALETTE.rock;
+  }
 }
 
 function drawScenery(ctx, world) {
@@ -117,15 +143,71 @@ function drawScenery(ctx, world) {
     ctx.fillRect(-2, -8, 4, 6);
     ctx.restore();
   }
-  // Grandstand beside the start straight.
+  // Palm trees on the beach and one by the top of the circuit.
+  for (const [px, py] of [[1060, 690], [1120, 705], [700, 80]]) {
+    ctx.strokeStyle = '#5b4632';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.quadraticCurveTo(px + 4, py - 12, px + 8, py - 18);
+    ctx.stroke();
+    ctx.strokeStyle = '#1d7a4d';
+    ctx.lineWidth = 3;
+    for (const a of [-2.4, -1.2, 0, 1.2, 2.4]) {
+      ctx.beginPath();
+      ctx.moveTo(px + 8, py - 18);
+      ctx.quadraticCurveTo(px + 8 + Math.cos(a) * 12, py - 18 + Math.sin(a) * 8, px + 8 + Math.cos(a) * 20, py - 18 + Math.sin(a) * 14);
+      ctx.stroke();
+    }
+  }
+  // Floodlight poles around the outside of the circuit. Their glow is drawn
+  // over the track in drawFloodlightGlow, below.
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 4;
+  for (const [fx, fy] of FLOODLIGHTS) {
+    ctx.beginPath();
+    ctx.moveTo(fx, fy);
+    ctx.lineTo(fx, fy - 26);
+    ctx.stroke();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(fx, fy - 28, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // A neon billboard in the infield, between the S-curves and the sweeper.
+  ctx.fillStyle = '#0f172a';
+  roundRect(ctx, 775, 398, 150, 44, 8);
+  ctx.fill();
+  ctx.strokeStyle = PALETTE.neonCyan;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = PALETTE.neonCyan;
+  ctx.font = `bold 22px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.fillText('MAKE.FUN', 850, 427);
+  // Grandstand in the infield, facing the start straight.
   ctx.fillStyle = '#1e293b';
-  ctx.fillRect(560, 652, 180, 28);
+  ctx.fillRect(550, 470, 180, 28);
   ctx.fillStyle = '#334155';
-  for (let i = 0; i < 9; i += 1) ctx.fillRect(566 + i * 19, 656, 14, 8);
+  for (let i = 0; i < 9; i += 1) ctx.fillRect(556 + i * 19, 474, 14, 8);
   ctx.fillStyle = PALETTE.neonPink;
   ctx.font = `bold 13px ${FONT}`;
   ctx.textAlign = 'center';
-  ctx.fillText('NEON COAST', 650, 674);
+  ctx.fillText('NEON COAST', 640, 492);
+}
+
+/** Floodlight positions, kept beside the road but never on it. */
+const FLOODLIGHTS = [[110, 560], [950, 120], [60, 300], [1150, 250]];
+
+/** Soft pools of floodlight over the road, drawn after the track. */
+function drawFloodlightGlow(ctx) {
+  for (const [fx, fy] of FLOODLIGHTS) {
+    const g = ctx.createRadialGradient(fx, fy - 10, 6, fx, fy - 10, 150);
+    g.addColorStop(0, 'rgba(255, 244, 190, 0.10)');
+    g.addColorStop(1, 'rgba(255, 244, 190, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(fx - 150, fy - 160, 300, 300);
+  }
 }
 
 function drawTrack(ctx) {
@@ -160,10 +242,47 @@ function drawTrack(ctx) {
   ctx.setLineDash([18, 26]);
   ctx.stroke();
   ctx.setLineDash([]);
+  // Skid marks where drivers brake and turn in: dark arcs at the hairpin
+  // entry, through the S-curves, and at the final corner.
+  ctx.strokeStyle = 'rgba(8, 10, 18, 0.4)';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  for (const [f0, f1] of [[0.42, 0.47], [0.58, 0.64], [0.86, 0.92]]) {
+    for (const off of [-17, 17]) {
+      ctx.beginPath();
+      const i0 = sampleIndexAt(f0 * TRACK.length);
+      const i1 = sampleIndexAt(f1 * TRACK.length);
+      for (let i = i0; i <= i1; i += 1) {
+        const s = TRACK.samples[i % TRACK.samples.length];
+        const x = s.x + s.nx * off;
+        const y = s.y + s.ny * off;
+        if (i === i0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+  // Corner names, set along the road so the track reads at a glance. When the
+  // road heads left, the text is flipped upright instead of upside down.
+  for (const [lx, ly, text] of [[830, 180, 'HAIRPIN'], [535, 300, 'S-CURVES'], [1030, 470, 'CLIFF SWEEPER']]) {
+    const near = nearestSample(lx, ly);
+    const s = near.sample;
+    let angle = Math.atan2(s.ty, s.tx);
+    if (Math.cos(angle) < 0) angle += Math.PI;
+    if (Math.abs(Math.sin(angle)) > 0.7) angle = 0; // near-vertical stretches read better flat
+    ctx.save();
+    ctx.translate(s.x + s.nx * (TRACK.roadHalf + 20), s.y + s.ny * (TRACK.roadHalf + 20));
+    ctx.rotate(angle);
+    ctx.fillStyle = 'rgba(244, 246, 251, 0.75)';
+    ctx.font = `bold 15px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  }
   // Boost pads: glowing strips across the road.
   for (const f of BOOST_PADS) {
-    const index = Math.floor(f * TRACK.samples.length) % TRACK.samples.length;
-    const s = TRACK.samples[index];
+    const s = sampleAt(f * TRACK.length);
     ctx.save();
     ctx.translate(s.x, s.y);
     ctx.rotate(Math.atan2(s.ty, s.tx));
@@ -228,13 +347,13 @@ function drawCar(ctx, car, isPlayer) {
   // Spoiler.
   ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
   ctx.fillRect(-PLAYER.length / 2 - 2, -PLAYER.width / 2 - 1, 4, PLAYER.width + 2);
-  // Number on the roof for the rivals.
-  if (!isPlayer) {
-    ctx.fillStyle = '#0f172a';
+  // Number on the roof: the player's 7 in white, the rivals' numbers in dark.
+  if (car.number) {
+    ctx.fillStyle = isPlayer ? '#f8fafc' : '#0f172a';
     ctx.font = `bold 10px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(car.name[0], 2, 0);
+    ctx.fillText(String(car.number), 2, 0);
   }
   // Scrape sparks when the player rubs the edge.
   if (isPlayer && car.scrape > 0.25) {
@@ -340,7 +459,7 @@ function drawHud(ctx, world) {
 }
 
 function drawTitle(ctx, world) {
-  ctx.fillStyle = 'rgba(5, 8, 20, 0.72)';
+  ctx.fillStyle = 'rgba(5, 8, 20, 0.86)';
   ctx.fillRect(0, 0, FIELD.width, FIELD.height);
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.neonCyan;
@@ -357,7 +476,7 @@ function drawTitle(ctx, world) {
   ctx.fillText('GRAND PRIX', 640, 305);
   ctx.fillStyle = PALETTE.muted;
   ctx.font = `20px ${FONT}`;
-  ctx.fillText('3 laps around the coastal cliff circuit  •  4 cars  •  boost pads on the straights', 640, 350);
+  ctx.fillText('3 laps  •  hairpin, S-curves and a cliff-side sweeper  •  4 cars  •  boost pads', 640, 350);
   ctx.fillStyle = PALETTE.text;
   ctx.font = `18px ${FONT}`;
   ctx.fillText('↑ / W  accelerate      ↓ / S  brake & reverse      ← → / A D  steer', 640, 405);
@@ -444,6 +563,7 @@ export function render(ctx, world) {
   drawBackground(ctx);
   drawScenery(ctx, world);
   drawTrack(ctx);
+  drawFloodlightGlow(ctx);
   for (const car of world.rivals) drawCar(ctx, car, false);
   drawCar(ctx, world.player, true);
   if (world.screen === SCREEN_PLAY || world.screen === SCREEN_COUNTDOWN || world.screen === SCREEN_PAUSE) drawHud(ctx, world);

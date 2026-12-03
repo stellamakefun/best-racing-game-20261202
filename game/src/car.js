@@ -4,7 +4,7 @@ import { PLAYER, STEP } from './config.js';
 import { bendAhead, headingAt, lateralOffset, nearestSample, onRoad, pointAhead, TRACK } from './track.js';
 
 /** A fresh car at progress `s` on the centreline, facing along it. */
-export function makeCar(s, offset, color, name) {
+export function makeCar(s, offset, color, name, number) {
   const p = pointAhead(s, 0, offset);
   return {
     x: p.x,
@@ -15,6 +15,7 @@ export function makeCar(s, offset, color, name) {
     offset,
     color,
     name: name ?? '',
+    number: number ?? 0,
     boost: 0,
     boostCooldown: 0,
     offRoad: false,
@@ -67,12 +68,15 @@ export function stepPlayerCar(car, drive, dt) {
   car.scrape = Math.max(0, Math.min(1, (lat - (TRACK.roadHalf - 6)) / 10));
   // Lap progress: the nearest centreline sample, unwrapped against the car's
   // progress modulo one lap, so it only grows (or shrinks when reversing).
+  // Clamped to what the car actually travelled, so a nearest-sample jump to a
+  // parallel piece of road cannot teleport the car along the track.
   const near = nearestSample(car.x, car.y);
   const base = ((car.s % TRACK.length) + TRACK.length) % TRACK.length;
   let ds = near.sample.s - base;
   if (ds > TRACK.length / 2) ds -= TRACK.length;
   if (ds < -TRACK.length / 2) ds += TRACK.length;
-  car.s += ds;
+  const maxDs = Math.abs(car.speed) * dt + 30;
+  car.s += Math.max(-maxDs, Math.min(maxDs, ds));
   return car;
 }
 
@@ -80,13 +84,15 @@ export function stepPlayerCar(car, drive, dt) {
 export function stepRivalCar(car, targetSpeed, dt, time) {
   // Rubber-banding: a rival a long way behind the player hurries a little.
   const bend = bendAhead(car.s, 140);
-  let want = targetSpeed * (bend > 0.55 ? 0.72 : 1);
+  let want = targetSpeed * (bend > 0.55 ? 0.72 : bend > 0.35 ? 0.85 : 1);
   if (car.rubberBand) want *= car.rubberBand;
   const accel = want > car.speed ? 400 : 700;
   car.speed += Math.max(-accel * dt, Math.min(accel * dt, want - car.speed));
   // Gentle weave so the three rivals do not sit in a line.
   const weave = Math.sin(time * 0.7 + car.weavePhase) * 6;
-  const look = pointAhead(car.s, 110 + car.speed * 0.25, car.offset + weave);
+  // A short look-ahead in the bends, as for the autopilot: a long one aims
+  // across the infield and the car cuts the corner off the road.
+  const look = pointAhead(car.s, bend > 0.3 ? 60 + car.speed * 0.08 : 100 + car.speed * 0.15, car.offset + weave);
   const wantHeading = Math.atan2(look.y - car.y, look.x - car.x);
   let dh = wantHeading - car.heading;
   while (dh > Math.PI) dh -= 2 * Math.PI;
@@ -94,7 +100,16 @@ export function stepRivalCar(car, targetSpeed, dt, time) {
   car.heading += Math.max(-3.2 * dt, Math.min(3.2 * dt, dh));
   car.x += Math.cos(car.heading) * car.speed * dt;
   car.y += Math.sin(car.heading) * car.speed * dt;
-  car.s += car.speed * dt;
+  // Lap progress from where the car actually is, as for the player: advancing
+  // s blindly by speed lets a shoved car run ahead of its own position, and
+  // its look-ahead point then jumps across the infield and it cuts the corner.
+  const near = nearestSample(car.x, car.y);
+  const base = ((car.s % TRACK.length) + TRACK.length) % TRACK.length;
+  let ds = near.sample.s - base;
+  if (ds > TRACK.length / 2) ds -= TRACK.length;
+  if (ds < -TRACK.length / 2) ds += TRACK.length;
+  const maxDs = Math.abs(car.speed) * dt + 30;
+  car.s += Math.max(-maxDs, Math.min(maxDs, ds));
   return car;
 }
 
@@ -120,7 +135,7 @@ export function separateCars(a, b) {
 
 /** Reset a car to the start line, facing along the road. */
 export function resetCar(car, s, offset) {
-  const fresh = makeCar(s, offset, car.color, car.name);
+  const fresh = makeCar(s, offset, car.color, car.name, car.number);
   fresh.weavePhase = car.weavePhase ?? 0;
   fresh.rubberBand = car.rubberBand;
   Object.assign(car, fresh);

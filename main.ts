@@ -8,9 +8,13 @@
 // The game: a top-down night race around a coastal cliff circuit. Four cars,
 // three laps, checkpoints that stop infield cutting from counting, boost pads,
 // a countdown start, lap and best times, and a finish screen. Keyboard and mouse.
-// The screenshots in screenshots/ are real renders of this game's own code:
-// 1-start is the title screen, 2-play is lap 2 on the top straight, 3-end is the
-// finish screen after a won race (all staged with ?shot= in the page's URL).
+// The track is a proper road course: a long start straight, a fast cliff-side
+// sweeper, a tight hairpin, S-curves and a sharp left-hander, with floodlights,
+// a grandstand, a billboard, skid marks and corner names. The screenshots in
+// screenshots/ are real renders of this game's own code: 1-start is the title
+// screen, 2-play is lap 2 on the cliff sweeper, 3-twisty is lap 2 in the
+// S-curves, 4-end is the finish screen after a won race (all staged with
+// ?shot= in the page's URL).
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

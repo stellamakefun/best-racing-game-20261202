@@ -32,9 +32,9 @@ export function makeWorld(seed) {
     { s: -54, offset: -20 },
     { s: -54, offset: 20 },
   ];
-  const player = makeCar(grid[0].s, grid[0].offset, '#22d3ee', 'YOU');
+  const player = makeCar(grid[0].s, grid[0].offset, '#22d3ee', 'YOU', PLAYER.number);
   const rivals = RIVALS.map((r, i) => {
-    const car = makeCar(grid[i + 1].s, grid[i + 1].offset, r.color, r.name);
+    const car = makeCar(grid[i + 1].s, grid[i + 1].offset, r.color, r.name, r.number);
     car.targetSpeed = r.speed;
     car.weavePhase = i * 2.1;
     car.offset = grid[i + 1].offset;

@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-racing-game-20261202-2000/stellamakefun/best-racing-game-20261202/rank.svg)](https://make.fun/bounty/best-racing-game-20261202-2000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
 [![reward](https://make.fun/badge/best-racing-game-20261202-2000/stellamakefun/best-racing-game-20261202/reward.svg)](https://make.fun/bounty/best-racing-game-20261202-2000?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
 
-Neon Coast Grand Prix: a top-down night race around a coastal cliff circuit, built for make.fun's "Make the best racing game" bounty. Four cars, three laps, checkpoints that stop infield cutting from counting, boost pads on the straights, a countdown start, lap and best times, and a finish screen with your total time.
+Neon Coast Grand Prix: a top-down night race around a coastal cliff circuit, built for make.fun's "Make the best racing game" bounty. Four cars, three laps, checkpoints that stop infield cutting from counting, boost pads on the straights, a countdown start, lap and best times, and a finish screen with your total time. The circuit is a proper road course: a long start straight, a fast cliff-side sweeper, a tight hairpin, S-curves and a sharp left-hander, lit by floodlights with a grandstand, a billboard and skid marks.
 
 ## Run it
 

@@ -1,6 +1,6 @@
 // Neon Coast Grand Prix: the game loop. A fixed 60 Hz simulation, a canvas scaled
 // to the window, and the screens: title, countdown, play, pause, finish.
-// With ?shot=start|play|end in the URL the game stages that screenshot scene
+// With ?shot=start|play|twisty|end in the URL the game stages that screenshot scene
 // instead of waiting for input.
 import { FIELD, STEP } from './config.js';
 import { attachInput, consumeClick, consumePress, makeInput, mouseIn, readDrive } from './input.js';

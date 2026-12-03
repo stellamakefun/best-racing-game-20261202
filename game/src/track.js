@@ -87,18 +87,39 @@ export function onRoad(x, y) {
   return Math.abs(lateralOffset(x, y)) <= ROAD_HALF;
 }
 
+/** The index of the sample at arc length `s` along the centreline (binary
+ * search on the samples' true cumulative lengths). The samples are NOT evenly
+ * spaced in arc length — a Catmull-Rom segment between far-apart control
+ * points (the straights) covers far more road per sample than one between
+ * close points (the S-curves) — so a linear s-to-index map aims hundreds of
+ * pixels past where it should, and every driver cuts the corners. */
+export function sampleIndexAt(s) {
+  const target = ((s % length) + length) % length;
+  let lo = 0;
+  let hi = samples.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (samples[mid].s < target) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** The sample at arc length `s` along the centreline. */
+export function sampleAt(s) {
+  return samples[sampleIndexAt(s)];
+}
+
 /** A point `ahead` pixels along the centreline from progress `s`, shifted `offset` sideways. */
 export function pointAhead(s, ahead, offset) {
-  const target = ((s + ahead) % length + length) % length;
-  const index = Math.floor((target / length) * samples.length) % samples.length;
-  const p = samples[index];
+  const p = sampleAt(s + ahead);
   return { x: p.x + p.nx * offset, y: p.y + p.ny * offset, tx: p.tx, ty: p.ty };
 }
 
 /** The heading of the centreline at progress `s`. */
 export function headingAt(s) {
-  const index = Math.floor((((s % length) + length) % length) / length * samples.length) % samples.length;
-  return Math.atan2(samples[index].ty, samples[index].tx);
+  const p = sampleAt(s);
+  return Math.atan2(p.ty, p.tx);
 }
 
 /** How sharply the road bends `ahead` pixels from progress `s`: 0 on a straight, near 1 in the hairpin. */

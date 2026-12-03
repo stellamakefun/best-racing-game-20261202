@@ -12,18 +12,26 @@ export const LAPS = 3;
 /** Half the road's width, in pixels. */
 export const ROAD_HALF = 46;
 
-/** The circuit's centreline, as control points for a closed Catmull-Rom spline. */
+/** The circuit's centreline, as control points for a closed Catmull-Rom spline.
+ * A proper road course, not an oval: a long start straight, a fast cliff-side
+ * sweeper up the right, a tight hairpin at the top, S-curves across the middle,
+ * a sharp left-hander, and a sweeping final corner back onto the straight.
+ * Checked with a geometry script: the closest two non-adjacent pieces of road
+ * sit 216 px apart (the road is 92 px wide plus kerbs), and the sharpest bend
+ * the autopilot meets is the left-hander at fraction 0.75. */
 export const TRACK_POINTS = [
-  [640, 600], [880, 600], [1060, 540], [1140, 400], [1100, 250],
-  [960, 140], [740, 110], [520, 130], [360, 190], [240, 300],
-  [270, 450], [400, 560], [520, 595],
+  [380, 640], [650, 645], [900, 610], [1010, 520], [1060, 410], [1045, 290],
+  [950, 210], [830, 180], [700, 225], [600, 315], [470, 275], [350, 350],
+  [250, 285], [155, 395], [140, 510], [230, 590],
 ];
 
-/** Where the boost pads sit, as fractions of a lap along the centreline. */
-export const BOOST_PADS = [0.08, 0.58];
+/** Where the boost pads sit, as fractions of a lap along the centreline:
+ * one on the start straight, one on the hairpin exit. */
+export const BOOST_PADS = [0.06, 0.5];
 
 /** The player's car. */
 export const PLAYER = {
+  number: 7,
   accel: 360,
   brake: 560,
   reverseMax: 80,
@@ -38,11 +46,13 @@ export const PLAYER = {
   width: 18,
 };
 
-/** The three rival cars: name, colour, target speed and how far off the racing line they sit. */
+/** The three rival cars: name, number, colour, target speed and how far off the
+ * racing line they sit. Distinct speeds and lines, so the field spreads out
+ * instead of running in a train. */
 export const RIVALS = [
-  { name: 'MARA', color: '#ff5d73', speed: 186, offset: -18 },
-  { name: 'JUNO', color: '#ffb02e', speed: 178, offset: 16 },
-  { name: 'KIP', color: '#9d7bff', speed: 170, offset: 0 },
+  { name: 'MARA', number: 2, color: '#ff5d73', speed: 188, offset: -18 },
+  { name: 'JUNO', number: 3, color: '#ffb02e', speed: 179, offset: 16 },
+  { name: 'KIP', number: 4, color: '#9d7bff', speed: 171, offset: 0 },
 ];
 
 export const PALETTE = {
@@ -52,6 +62,7 @@ export const PALETTE = {
   land: '#101d33',
   grass: '#122b22',
   sand: '#3a3226',
+  rock: '#39415a',
   asphalt: '#2e3340',
   asphaltEdge: '#454b5e',
   kerbRed: '#e63946',
