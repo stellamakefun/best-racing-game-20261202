@@ -7,10 +7,21 @@
 //
 // The game: a bright pseudo-3D kart race around a coastal circuit, in the
 // style of the classic arcade kart racers but with original characters — Pip
-// the fox, Bolt the robot, Mimi the cat and Boo the ghost, each drawn in code
-// as a detailed rear-view driver: helmet with number, shoulders, arms and
-// gloved hands on a steering wheel, plus a kart with seat, exhaust pipes,
-// rear wing, wheels and number plate. Four karts, three laps, item boxes
+// the fox, Bolt the robot, Mimi the cat and Boo the ghost, each now a real
+// low-poly 3D model: a solid driver and kart built in code from boxes,
+// cylinders, cones, spheres and tubes, and rendered by a small hand-written
+// WebGL renderer in game/src/gl3d.js (perspective projection, flat-shaded
+// low-poly lighting, depth testing — no library, no vendored engine). Every
+// kart has a body, seat, rear wing, four cylinder wheels, twin exhaust
+// pipes and a number plate with its number; every driver has a torso,
+// helmet with visor or dome, arms and white gloves on a steering wheel, and
+// character features — Pip's pointy ears, snout-side whiskers and bushy
+// tail, Bolt's boxy robot head with antenna, visor and shoulder plates,
+// Mimi's cat ears, bow and whiskers, Boo's wavy ghost sheet and scalloped
+// hem. The karts sit on the road in the same projection as the segment
+// renderer, so their wheels touch the road on hills and they shrink with
+// distance; they lean when turning. The road itself stays the existing
+// pseudo-3D segment renderer. Four karts, three laps, item boxes (mushroom
 // lap and best times, and a finish screen. Keyboard and mouse. The road is a
 // hand-written segment renderer (vanilla canvas 2D, no library, no network):
 // a long start straight under a MAKE.FUN arch, a fast cliff-side sweeper, a

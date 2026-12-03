@@ -11,6 +11,7 @@ import { shotFromUrl, stageShot } from './shots.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+const glCanvas = document.getElementById('gl');
 const statusEl = document.getElementById('status');
 
 const input = makeInput();
@@ -27,6 +28,13 @@ function resize() {
   canvas.height = Math.round(FIELD.height * scale);
   canvas.style.width = `${canvas.width}px`;
   canvas.style.height = `${canvas.height}px`;
+  // The WebGL kart layer is the same size and position as the road canvas.
+  if (glCanvas) {
+    glCanvas.width = canvas.width;
+    glCanvas.height = canvas.height;
+    glCanvas.style.width = canvas.style.width;
+    glCanvas.style.height = canvas.style.height;
+  }
 }
 
 function setStatus(text) {

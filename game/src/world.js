@@ -26,7 +26,7 @@ export function mulberry32(seed) {
 
 /** A fresh race: the player on the grid, three rivals just ahead and behind. */
 export function makeWorld(seed) {
-  const player = makeCar(0, -0.4, PLAYER_CHAR.color, 'YOU', PLAYER_CHAR.number, PLAYER_CHAR.species, PLAYER_CHAR.kart);
+  const player = makeCar(0, 0, PLAYER_CHAR.color, 'YOU', PLAYER_CHAR.number, PLAYER_CHAR.species, PLAYER_CHAR.kart);
   const rivals = RIVALS.map((r, i) => {
     const car = makeCar((i === 0 ? 700 : -700 - i * 300), r.offset, r.color, r.name, r.number, r.species, r.kart);
     car.targetSpeed = r.speed * MAX_SPEED;
@@ -86,7 +86,7 @@ export function startRace(world) {
   world.finished = false;
   world.finishOrder = [];
   resetItemBoxes();
-  resetCar(world.player, 0, -0.4);
+  resetCar(world.player, 0, 0);
   const grid = [700, -700, -1000];
   world.rivals.forEach((car, i) => resetCar(car, grid[i], RIVALS[i].offset));
 }

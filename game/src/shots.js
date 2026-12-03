@@ -75,6 +75,12 @@ export function stageShot(name, world) {
     stepWorld(world, autopilot(world, 1), STEP);
     if (world.player.z >= target) break;
   }
+  // One rival just ahead, to chase: by lap 2 the player has outrun them,
+  // so the staging puts the nearest one back in view, on the inside of the
+  // bend ahead (the road curves right here, so the inside is the left).
+  const rival = world.rivals[0];
+  rival.z = world.player.z + 1800;
+  rival.offset = -0.15;
   return SCREEN_PLAY;
 }
 

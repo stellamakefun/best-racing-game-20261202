@@ -9,6 +9,7 @@ import {
   PALETTE, PLAYER_Z, ROAD_WIDTH, SEGMENT_LENGTH,
 } from './config.js';
 import { MINIMAP, TRACK, findSegment, fogFactor, minimapPoint, project } from './track.js';
+import { drawKartsGL, glAvailable, PLAYER_KART_SCALE, PLAYER_KART_Z, projectPoint, titlePlacements } from './gl3d.js';
 import { formatTime, playerPlace, SCREEN_COUNTDOWN, SCREEN_FINISH, SCREEN_PAUSE, SCREEN_PLAY, SCREEN_TITLE } from './world.js';
 import { mulberry32 } from './world.js';
 
@@ -797,7 +798,7 @@ function drawHud(ctx, world) {
   ctx.fillText('II', 1248, 686);
 }
 
-function drawTitle(ctx, world) {
+function drawTitle(ctx, world, titleScreens) {
   ctx.fillStyle = 'rgba(15, 60, 110, 0.55)';
   ctx.fillRect(0, 0, FIELD.width, FIELD.height);
   ctx.textAlign = 'center';
@@ -805,47 +806,52 @@ function drawTitle(ctx, world) {
   ctx.font = `bold 28px ${FONT}`;
   ctx.shadowColor = '#0ea5e9';
   ctx.shadowBlur = 16;
-  ctx.fillText('MAKE.FUN  •  BEST RACING GAME', 640, 120);
+  ctx.fillText('MAKE.FUN  •  BEST RACING GAME', 640, 92);
   ctx.shadowBlur = 0;
   ctx.fillStyle = '#fff';
   ctx.font = `bold 78px ${FONT}`;
   ctx.shadowColor = '#f59e0b';
   ctx.shadowBlur = 26;
-  ctx.fillText('NEON COAST', 640, 210);
+  ctx.fillText('NEON COAST', 640, 170);
   ctx.shadowBlur = 0;
   ctx.fillStyle = '#fde68a';
   ctx.font = `bold 42px ${FONT}`;
-  ctx.fillText('KART GRAND PRIX', 640, 262);
-  // The four racers, lined up: Pip the fox, Bolt the robot, Mimi the cat, Boo the ghost.
+  ctx.fillText('KART GRAND PRIX', 640, 214);
+  // The four racers, lined up on the start straight: Pip the fox, Bolt the
+  // robot, Mimi the cat, Boo the ghost. In 3D they are real low-poly models
+  // on the WebGL layer, at the screen positions the title screen computed
+  // for them; the 2D sprites below are only the no-WebGL fallback.
   const chars = [
     { species: 'fox', kart: '#ff6b35', color: '#ff8c1a', number: 7, name: 'PIP' },
     { species: 'robot', kart: '#2563eb', color: '#3b82f6', number: 2, name: 'BOLT' },
     { species: 'cat', kart: '#db2777', color: '#ec4899', number: 3, name: 'MIMI' },
     { species: 'ghost', kart: '#7c3aed', color: '#a78bfa', number: 4, name: 'BOO' },
   ];
+  const positions = titleScreens ?? chars.map((c, i) => ({ name: c.name, x: 479 + i * 107, y: 546 }));
   chars.forEach((c, i) => {
-    const x = 400 + i * 160;
-    drawKart(ctx, x, 470, 120, c, false);
+    if (!titleScreens) drawKart(ctx, positions[i].x, 536, 160, c, false);
     ctx.fillStyle = '#fff';
     ctx.font = `bold 18px ${FONT}`;
-    ctx.fillText(c.name, x, 500);
+    ctx.fillText(c.name, positions[i].x, positions[i].y);
   });
   ctx.fillStyle = '#fff';
   ctx.font = `19px ${FONT}`;
-  ctx.fillText('3 laps  •  item boxes  •  drift boosts  •  hairpin, S-curves and a cliff sweeper', 640, 540);
+  ctx.fillText('3 laps  •  item boxes  •  drift boosts  •  hairpin, S-curves and a cliff sweeper', 640, 578);
   ctx.font = `17px ${FONT}`;
-  ctx.fillText('↑ / W  accelerate      ↓ / S  brake      ← → / A D  steer      SPACE  use item / boost', 640, 570);
+  ctx.fillText('↑ / W  accelerate      ↓ / S  brake      ← → / A D  steer      SPACE  use item / boost', 640, 606);
   if (world.bestTotal) {
     ctx.fillStyle = '#fde68a';
-    ctx.font = `bold 20px ${FONT}`;
-    ctx.fillText(`YOUR BEST RACE: ${formatTime(world.bestTotal)}`, 640, 606);
+    ctx.font = `bold 16px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(`YOUR BEST RACE: ${formatTime(world.bestTotal)}`, 16, 706);
+    ctx.textAlign = 'center';
   }
   ctx.fillStyle = '#ec4899';
-  roundRect(ctx, 490, 626, 300, 56, 12);
+  roundRect(ctx, 490, 630, 300, 54, 12);
   ctx.fill();
   ctx.fillStyle = '#fff';
   ctx.font = `bold 26px ${FONT}`;
-  ctx.fillText('RACE  ▶', 640, 663);
+  ctx.fillText('RACE  ▶', 640, 667);
 }
 
 function drawCountdown(ctx, world) {
@@ -921,6 +927,11 @@ export function render(ctx, world) {
   const baseX = lerp(baseSegment.p1.world.x, baseSegment.p2.world.x, basePercent);
   const cameraX = baseX + player.offset * ROAD_WIDTH;
   const cameraY = playerY + CAMERA_HEIGHT;
+  // The 3D karts share this camera (see gl3d.js: its projection is the same
+  // one the road uses, so a kart's wheels land on the road surface). When
+  // WebGL is unavailable the 2D sprites below take over instead.
+  const camera = { x: cameraX, y: cameraY, z: pos };
+  const useGL = glAvailable();
 
   ctx.save();
   drawSky(ctx, world);
@@ -949,6 +960,7 @@ export function render(ctx, world) {
     if (relZ < 0 || relZ > DRAW_DISTANCE * SEGMENT_LENGTH) continue;
     findSegment(car.z).cars.push(car);
   }
+  const rivalPlacements = [];
   for (let n = DRAW_DISTANCE - 1; n >= 0; n -= 1) {
     const segment = TRACK.segments[(baseSegment.index + n) % TRACK.count];
     if (segment.p1.camera.z <= CAMERA_DEPTH) continue;
@@ -964,52 +976,124 @@ export function render(ctx, world) {
       drawSprite(ctx, sprite.type, sx, segment.p1.screen.y, u, sprite.seed ?? 0.5, world.time, segment);
     }
     for (const car of segment.cars) {
+      if (useGL) {
+        // A rival hidden behind a rise stays hidden in 3D: the 2D loop
+        // would clip it at the hill line, so skip it here too.
+        if (segment.p1.screen.y >= segment.clip) continue;
+        const wrappedZ = ((car.z % TRACK.length) + TRACK.length) % TRACK.length;
+        const pct = (wrappedZ - segment.p1.world.z) / SEGMENT_LENGTH;
+        rivalPlacements.push({
+          car,
+          x: segment.p1.world.x + (segment.p2.world.x - segment.p1.world.x) * pct + car.offset * ROAD_WIDTH,
+          y: segment.p1.world.y + (segment.p2.world.y - segment.p1.world.y) * pct,
+          z: pos + (car.z - player.z),
+          scale: 1,
+          roll: -(car.steerVisual ?? 0) * 0.09,
+          yaw: -(car.steerVisual ?? 0) * 0.05,
+        });
+        continue;
+      }
       const cx = segment.p1.screen.x + u * car.offset * ROAD_WIDTH;
       drawKart(ctx, cx, segment.p1.screen.y, 900 * u, car, false);
     }
     ctx.restore();
   }
 
+  // Where the player's 3D kart sits: further ahead than the road's player
+  // point (see PLAYER_KART_Z in gl3d.js), on the road surface at that z,
+  // leaning into the steering and bouncing a little with speed.
+  const steerVisual = world.steerVisual ?? 0;
+  const kartSegment = findSegment(pos + PLAYER_KART_Z);
+  const kartPercent = ((pos + PLAYER_KART_Z) % SEGMENT_LENGTH + SEGMENT_LENGTH) % SEGMENT_LENGTH / SEGMENT_LENGTH;
+  const kartY = lerp(kartSegment.p1.world.y, kartSegment.p2.world.y, kartPercent);
+  const playerPlacement = {
+    car: player,
+    x: cameraX + steerVisual * 72,
+    y: kartY + Math.sin(world.time * 28) * 7 * (player.speed / MAX_SPEED),
+    z: pos + PLAYER_KART_Z,
+    scale: PLAYER_KART_SCALE,
+    roll: -steerVisual * 0.09,
+    yaw: -steerVisual * 0.05,
+  };
+
   // The player's kart, fixed at the bottom, leaning into the steering and
   // bouncing a little with speed; drift sparks fly from its rear wheels.
   // Not on the title or finish screens, where it would sit under the panels.
+  // The kart itself is a real 3D model on the WebGL layer; the 2D sprite
+  // is only the fallback when WebGL is unavailable. The sparks and flames
+  // stay on this canvas: in 3D they are projected from the kart's rear
+  // wheels and exhausts, so they sit on the model.
   if (world.screen !== SCREEN_TITLE && world.screen !== SCREEN_FINISH) {
     const speedPercent = player.speed / MAX_SPEED;
-    const steerLean = (world.steerVisual ?? 0) * 26;
+    const steerLean = steerVisual * 26;
     const bounce = Math.sin(world.time * 28) * 2.5 * speedPercent;
     const kx = FIELD.width / 2 + steerLean;
     const ky = FIELD.height - 6 + bounce;
-    drawKart(ctx, kx, ky, 430, player, world.braking ?? false);
+    if (!useGL) drawKart(ctx, kx, ky, 430, player, world.braking ?? false);
+    const wheelL = useGL
+      ? projectPoint(camera, playerPlacement.x - 330 * PLAYER_KART_SCALE, playerPlacement.y + 85 * PLAYER_KART_SCALE, playerPlacement.z - 360 * PLAYER_KART_SCALE)
+      : { x: kx - 150, y: ky - 40 };
+    const wheelR = useGL
+      ? projectPoint(camera, playerPlacement.x + 330 * PLAYER_KART_SCALE, playerPlacement.y + 85 * PLAYER_KART_SCALE, playerPlacement.z - 360 * PLAYER_KART_SCALE)
+      : { x: kx + 150, y: ky - 40 };
+    const exhaustL = useGL
+      ? projectPoint(camera, playerPlacement.x - 120 * PLAYER_KART_SCALE, playerPlacement.y + 130 * PLAYER_KART_SCALE, playerPlacement.z - 470 * PLAYER_KART_SCALE)
+      : { x: kx - 120, y: ky - 18 };
+    const exhaustR = useGL
+      ? projectPoint(camera, playerPlacement.x + 120 * PLAYER_KART_SCALE, playerPlacement.y + 130 * PLAYER_KART_SCALE, playerPlacement.z - 470 * PLAYER_KART_SCALE)
+      : { x: kx + 120, y: ky - 18 };
     if (player.drift > 0.35) {
       const colors = player.drift >= 0.7 ? ['#60a5fa', '#93c5fd'] : ['#fbbf24', '#fde68a'];
       for (let i = 0; i < 8; i += 1) {
         const a = Math.PI + (Math.sin(world.time * 31 + i * 2.7) * 0.5);
         ctx.fillStyle = colors[i % 2];
         ctx.beginPath();
-        ctx.arc(kx - 150 + Math.cos(a) * (30 + i * 9), ky - 40 + Math.sin(a) * 26, 4 + (i % 3), 0, Math.PI * 2);
-        ctx.arc(kx + 150 + Math.cos(a) * (30 + i * 9), ky - 40 + Math.sin(a) * 26, 4 + (i % 3), 0, Math.PI * 2);
+        ctx.arc(wheelL.x + Math.cos(a) * (30 + i * 9), wheelL.y - 8 + Math.sin(a) * 26, 4 + (i % 3), 0, Math.PI * 2);
+        ctx.arc(wheelR.x + Math.cos(a) * (30 + i * 9), wheelR.y - 8 + Math.sin(a) * 26, 4 + (i % 3), 0, Math.PI * 2);
         ctx.fill();
       }
     }
     if (player.boost > 0 || player.driftBoost > 0) {
       ctx.fillStyle = '#fb923c';
       ctx.beginPath();
-      ctx.ellipse(kx - 120, ky - 18, 26, 14, 0, 0, Math.PI * 2);
-      ctx.ellipse(kx + 120, ky - 18, 26, 14, 0, 0, Math.PI * 2);
+      ctx.ellipse(exhaustL.x, exhaustL.y, 26, 14, 0, 0, Math.PI * 2);
+      ctx.ellipse(exhaustR.x, exhaustR.y, 26, 14, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fde68a';
       ctx.beginPath();
-      ctx.ellipse(kx - 120, ky - 18, 14, 8, 0, 0, Math.PI * 2);
-      ctx.ellipse(kx + 120, ky - 18, 14, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(exhaustL.x, exhaustL.y, 14, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(exhaustR.x, exhaustR.y, 14, 8, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  // The 3D karts, on the WebGL layer above this canvas. An empty list just
+  // clears the layer, so nothing lingers on the finish screen. On the
+  // title screen all four karts line up on the start straight; in a race
+  // the player kart sits at the bottom centre and the rivals at their
+  // track positions, scaled by distance.
+  let titleScreens = null;
+  if (useGL) {
+    let placements = [];
+    if (world.screen === SCREEN_TITLE) {
+      placements = titlePlacements(camera);
+      titleScreens = placements.map((p) => {
+        const s = projectPoint(camera, p.x, p.y, p.z);
+        // Below the karts' lowest point (the number plate hangs under the
+        // ground line), so the label is never covered by the model.
+        return { name: p.car.name, x: s ? s.x : 640, y: s ? s.y + 42 : 546 };
+      });
+    } else if (world.screen !== SCREEN_FINISH) {
+      placements = [playerPlacement, ...rivalPlacements];
+    }
+    drawKartsGL(camera, placements);
   }
 
   if (world.screen === SCREEN_PLAY || world.screen === SCREEN_COUNTDOWN || world.screen === SCREEN_PAUSE) {
     drawMinimap(ctx, world);
     drawHud(ctx, world);
   }
-  if (world.screen === SCREEN_TITLE) drawTitle(ctx, world);
+  if (world.screen === SCREEN_TITLE) drawTitle(ctx, world, titleScreens);
   if (world.screen === SCREEN_COUNTDOWN) drawCountdown(ctx, world);
   if (world.screen === SCREEN_PAUSE) drawPause(ctx);
   if (world.screen === SCREEN_FINISH) {
@@ -1022,7 +1106,7 @@ export function render(ctx, world) {
 
 /** The clickable rectangles on each screen, for the mouse. */
 export function buttonsFor(world) {
-  if (world.screen === SCREEN_TITLE) return [{ name: 'start', x: 490, y: 626, w: 300, h: 56 }];
+  if (world.screen === SCREEN_TITLE) return [{ name: 'start', x: 490, y: 630, w: 300, h: 54 }];
   if (world.screen === SCREEN_FINISH) return [{ name: 'restart', x: 490, y: 480, w: 300, h: 56 }];
   if (world.screen === SCREEN_PLAY) return [{ name: 'pause', x: 1232, y: 664, w: 32, h: 32 }];
   if (world.screen === SCREEN_PAUSE) return [{ name: 'resume', x: 490, y: 420, w: 300, h: 56 }];
