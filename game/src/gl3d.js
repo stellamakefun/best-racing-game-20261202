@@ -383,7 +383,7 @@ function addDigit(positions, colors, x, y, z, size, color, value) {
 // ---------------------------------------------------------------------------
 // The kart model. Origin at ground level under the kart's centre; +z is
 // forward (away from the camera), so the driver is seen from behind.
-// A kart is about 900 wide, 780 tall to the top of the helmet and ears,
+// A kart is about 900 wide, 820 tall to the top of the helmet and ears,
 // and 1050 long, nose to rear wing. Dimensions are in the same world
 // units as the road (the road is 2200 wide).
 // ---------------------------------------------------------------------------
@@ -395,23 +395,35 @@ function addKartBody(positions, colors, car) {
     addCyl(positions, colors, 'x', wx, 85, wz, 85, 80, 10, '#1f2937');
     addCyl(positions, colors, 'x', wx, 85, wz, 42, 84, 8, '#9ca3af');
   }
-  // Chassis, nose, side pods.
-  addBox(positions, colors, 0, 150, 0, 640, 100, 980, K);
+  // Chassis, nose, side pods. The chassis is narrower than the wheel
+  // track (520 vs wheels at ±330), so the wheels stand clear of the body
+  // instead of the whole kart reading as one flat slab; a dark skirt
+  // under the chassis gives the body a visible lower edge.
+  addBox(positions, colors, 0, 150, 0, 520, 100, 980, K);
+  addBox(positions, colors, 0, 95, 0, 500, 30, 900, '#1f2937');
   addBox(positions, colors, 0, 130, 430, 420, 70, 220, K, -0.28);
-  addBox(positions, colors, -300, 140, 0, 90, 70, 520, K);
-  addBox(positions, colors, 300, 140, 0, 90, 70, 520, K);
-  // Seat and its back. The back is low and narrow on purpose: any taller
-  // or wider and it would hide the driver's arms and steering wheel from
-  // the chase camera.
-  addBox(positions, colors, 0, 290, -170, 380, 200, 110, '#374151');
-  addBox(positions, colors, 0, 330, -235, 300, 140, 60, '#374151', 0.22);
-  // Rear wing on two struts, with a stripe in the kart colour. The wing
-  // sits below the driver's shoulders: any higher and, being the rearmost
-  // part, it would hide the torso and arms from the chase camera.
-  addBox(positions, colors, -240, 290, -400, 40, 180, 40, '#1f2937');
-  addBox(positions, colors, 240, 290, -400, 40, 180, 40, '#1f2937');
-  addBox(positions, colors, 0, 380, -420, 820, 28, 130, '#1f2937');
-  addBox(positions, colors, 0, 396, -420, 820, 8, 130, K);
+  addBox(positions, colors, -295, 140, 0, 80, 70, 520, K);
+  addBox(positions, colors, 295, 140, 0, 80, 70, 520, K);
+  // Seat and its back. Both are deliberately small and low: the seat is
+  // 280 wide (narrower than the 360-wide torso) and its back only reaches
+  // y 340, so from the chase camera the driver's orange torso is the back
+  // you see — not a big dark slab. The first 3D version had a 380-wide
+  // seat box and a 300-wide back reaching y 400, which merged into one
+  // dark rectangle that hid the arms, gloves and steering wheel.
+  addBox(positions, colors, 0, 280, -170, 280, 120, 100, '#374151');
+  addBox(positions, colors, 0, 300, -235, 240, 80, 50, '#374151', 0.22);
+  // Rear wing on two short struts, with a stripe in the kart colour.
+  // The wing is a small spoiler, not a billboard: half the width it used
+  // to be (420 vs 820) and mounted low, at y 265 — well below the
+  // driver's shoulders (torso top ~490) — so from the chase camera it
+  // sits under the seat back and above the number plate, and never hides
+  // the torso, arms, gloves or steering wheel. The old 820-wide wing was
+  // closer to the camera than the driver, so it projected wider than the
+  // whole kart and read as one flat orange slab across the screen.
+  addBox(positions, colors, -150, 220, -430, 30, 80, 30, '#1f2937');
+  addBox(positions, colors, 150, 220, -430, 30, 80, 30, '#1f2937');
+  addBox(positions, colors, 0, 265, -440, 420, 26, 90, '#1f2937');
+  addBox(positions, colors, 0, 279, -440, 420, 10, 90, K);
   // Twin exhausts.
   addCyl(positions, colors, 'z', -120, 130, -470, 28, 90, 8, '#d1d5db');
   addCyl(positions, colors, 'z', 120, 130, -470, 28, 90, 8, '#d1d5db');
@@ -425,31 +437,41 @@ function addKartBody(positions, colors, car) {
 function addDriver(positions, colors, car) {
   const C = car.color;
   const K = car.kart;
-  // Torso and a chest stripe in the kart colour.
-  addBox(positions, colors, 0, 340, -30, 360, 220, 200, C);
-  addBox(positions, colors, 0, 340, -135, 360, 42, 12, K);
-  // Arms reaching forward to the steering wheel; gloves on the wheel. The
-  // wheel sits high enough that its top arc and the gloves show above the
-  // torso from the chase camera; lower and it would hide behind the torso.
+  // Torso and a chest stripe in the kart colour. The driver sits 40
+  // higher than the first 3D version, so the full upper body — helmet,
+  // shoulders, arms, gloves on the wheel — shows above the kart body
+  // from the chase camera instead of hiding behind the seat and wing.
+  addBox(positions, colors, 0, 380, -30, 360, 220, 200, C);
+  addBox(positions, colors, 0, 380, -135, 360, 42, 12, K);
+  // Arms reaching forward to the steering wheel; gloves on the wheel.
+  // From the chase camera the steering wheel itself is hidden behind the
+  // driver's own body, so the arms have to read on their own: they start
+  // at the shoulders and angle OUTWARD, past the torso's edge (±180), to
+  // big white gloves at ±215 — visible as white blobs flanking the torso
+  // instead of vanishing into it. The first 3D version ran the arms
+  // straight to ±100, inside the torso silhouette, where they were
+  // invisible against the same-coloured chest.
   const armColor = car.species === 'ghost' ? '#f3e8ff' : C;
   if (car.species === 'robot') {
     for (const side of [-1, 1]) {
-      const elbow = [side * 150, 400, 90];
-      addTube(positions, colors, [side * 150, 400, -60], elbow, 26, '#94a3b8');
+      const elbow = [side * 185, 425, 90];
+      addTube(positions, colors, [side * 160, 440, -40], elbow, 26, '#94a3b8');
       addSphere(positions, colors, elbow[0], elbow[1], elbow[2], 32, '#9ca3af');
-      addTube(positions, colors, elbow, [side * 100, 370, 250], 26, '#94a3b8');
+      addTube(positions, colors, elbow, [side * 215, 405, 200], 26, '#94a3b8');
     }
   } else {
     for (const side of [-1, 1]) {
-      addTube(positions, colors, [side * 150, 400, -60], [side * 100, 370, 250], 26, armColor);
+      addTube(positions, colors, [side * 160, 440, -40], [side * 215, 405, 200], 28, armColor);
     }
   }
   for (const side of [-1, 1]) {
-    addSphere(positions, colors, side * 100, 370, 250, 38, '#ffffff');
+    addSphere(positions, colors, side * 215, 405, 200, 44, '#ffffff');
   }
-  // Steering wheel: a solid disc with a hub, held in the gloves.
-  addCyl(positions, colors, 'z', 0, 370, 265, 105, 16, 12, '#1f2937');
-  addSphere(positions, colors, 0, 370, 258, 26, '#374151');
+  // Steering wheel: a solid disc with a hub, held in the gloves. Mostly
+  // hidden behind the driver from the chase camera, as in a real kart —
+  // the gloves above are what show the driver is steering.
+  addCyl(positions, colors, 'z', 0, 410, 265, 105, 16, 12, '#1f2937');
+  addSphere(positions, colors, 0, 410, 258, 26, '#374151');
 }
 
 function addFoxCatHead(positions, colors, car) {
@@ -457,33 +479,35 @@ function addFoxCatHead(positions, colors, car) {
   const K = car.kart;
   const isFox = car.species === 'fox';
   // Round head.
-  addSphere(positions, colors, 0, 560, -20, 115, C);
+  addSphere(positions, colors, 0, 600, -20, 115, C);
   // Pointy ears poking through the helmet, with a pink inner ear on the
   // back face (the side the camera sees).
   const earR = isFox ? 55 : 50;
   const earH = isFox ? 140 : 100;
   const innerColor = isFox ? '#fda4af' : '#f472b6';
   for (const side of [-1, 1]) {
-    addCone(positions, colors, side * 70, 640, -20, earR, earH, C);
-    addCone(positions, colors, side * 70, 648, -34, earR * 0.5, earH * 0.6, innerColor);
+    addCone(positions, colors, side * 70, 680, -20, earR, earH, C);
+    addCone(positions, colors, side * 70, 688, -34, earR * 0.5, earH * 0.6, innerColor);
   }
   // White helmet dome over the back and top of the head, with a stripe.
-  addSphere(positions, colors, 0, 575, -45, 118, '#ffffff', 1, 0.78, 1);
-  addBox(positions, colors, 0, 668, -45, 44, 12, 220, K);
+  addSphere(positions, colors, 0, 615, -45, 118, '#ffffff', 1, 0.78, 1);
+  addBox(positions, colors, 0, 708, -45, 44, 12, 220, K);
   if (isFox) {
-    // Bushy tail over the back of the kart, white tip.
-    addSphere(positions, colors, 330, 210, -330, 72, C);
-    addSphere(positions, colors, 378, 320, -360, 60, C);
-    addSphere(positions, colors, 352, 430, -350, 48, C);
-    addSphere(positions, colors, 330, 472, -338, 34, '#ffffff');
+    // Bushy tail over the back of the kart, white tip. The spheres
+    // overlap heavily so the tail reads as one continuous bush, not
+    // separate balls floating beside the kart.
+    addSphere(positions, colors, 310, 200, -320, 70, C);
+    addSphere(positions, colors, 330, 290, -335, 62, C);
+    addSphere(positions, colors, 330, 380, -340, 52, C);
+    addSphere(positions, colors, 315, 450, -330, 32, '#ffffff');
   } else {
     // Bow on the helmet and whiskers sticking out sideways.
-    addBox(positions, colors, 72, 668, -35, 70, 45, 25, '#dc2626', 0, 0, 0.5);
-    addBox(positions, colors, 138, 668, -35, 70, 45, 25, '#dc2626', 0, 0, -0.5);
-    addSphere(positions, colors, 105, 668, -35, 18, '#b91c1c');
+    addBox(positions, colors, 72, 708, -35, 70, 45, 25, '#dc2626', 0, 0, 0.5);
+    addBox(positions, colors, 138, 708, -35, 70, 45, 25, '#dc2626', 0, 0, -0.5);
+    addSphere(positions, colors, 105, 708, -35, 18, '#b91c1c');
     for (const side of [-1, 1]) {
-      addTube(positions, colors, [side * 105, 545, -5], [side * 195, 560, 5], 4, '#1f2937');
-      addTube(positions, colors, [side * 105, 575, -5], [side * 190, 588, 5], 4, '#1f2937');
+      addTube(positions, colors, [side * 105, 585, -5], [side * 195, 600, 5], 4, '#1f2937');
+      addTube(positions, colors, [side * 105, 615, -5], [side * 190, 628, 5], 4, '#1f2937');
     }
     // Tail curling up the back of the kart.
     addTube(positions, colors, [-300, 180, -300], [-385, 320, -330], 24, C);
@@ -495,35 +519,35 @@ function addFoxCatHead(positions, colors, car) {
 function addRobotHead(positions, colors, car) {
   // Boxy metal head, antenna with a light, a cyan visor on the back, and
   // panel lines and rivets. The helmet is the head itself.
-  addBox(positions, colors, 0, 560, -20, 230, 230, 230, '#cbd5e1');
-  addCyl(positions, colors, 'y', 0, 735, -20, 10, 110, 8, '#94a3b8');
-  addSphere(positions, colors, 0, 800, -20, 22, '#f59e0b');
-  addBox(positions, colors, 0, 580, -140, 170, 40, 10, '#22d3ee');
-  addBox(positions, colors, 0, 480, -138, 200, 8, 6, '#64748b');
-  addBox(positions, colors, 0, 640, -138, 8, 70, 6, '#64748b');
-  for (const [rx, ry] of [[-95, 480], [95, 480], [-95, 655], [95, 655]]) {
+  addBox(positions, colors, 0, 600, -20, 230, 230, 230, '#cbd5e1');
+  addCyl(positions, colors, 'y', 0, 775, -20, 10, 110, 8, '#94a3b8');
+  addSphere(positions, colors, 0, 840, -20, 22, '#f59e0b');
+  addBox(positions, colors, 0, 620, -140, 170, 40, 10, '#22d3ee');
+  addBox(positions, colors, 0, 520, -138, 200, 8, 6, '#64748b');
+  addBox(positions, colors, 0, 680, -138, 8, 70, 6, '#64748b');
+  for (const [rx, ry] of [[-95, 520], [95, 520], [-95, 695], [95, 695]]) {
     addSphere(positions, colors, rx, ry, -138, 10, '#475569');
   }
   // Shoulder plates.
-  addBox(positions, colors, -215, 420, -30, 100, 90, 120, '#94a3b8');
-  addBox(positions, colors, 215, 420, -30, 100, 90, 120, '#94a3b8');
+  addBox(positions, colors, -215, 460, -30, 100, 90, 120, '#94a3b8');
+  addBox(positions, colors, 215, 460, -30, 100, 90, 120, '#94a3b8');
 }
 
 function addGhostHead(positions, colors, car) {
   const K = car.kart;
   // A wavy sheet body, wider at the hem, with a scalloped hem of bumps.
-  addTaperedCyl(positions, colors, 0, 470, -20, 105, 150, 280, 12, '#f3e8ff');
+  addTaperedCyl(positions, colors, 0, 510, -20, 105, 150, 280, 12, '#f3e8ff');
   for (let i = 0; i < 6; i += 1) {
     const a = (i / 6) * Math.PI * 2;
-    addSphere(positions, colors, Math.cos(a) * 140, 335, -20 + Math.sin(a) * 140, 26, '#f3e8ff');
+    addSphere(positions, colors, Math.cos(a) * 140, 375, -20 + Math.sin(a) * 140, 26, '#f3e8ff');
   }
   // Eyes and blush on the back of the sheet, a small helmet on top.
-  addSphere(positions, colors, -42, 560, -122, 20, '#1f2937');
-  addSphere(positions, colors, 42, 560, -122, 20, '#1f2937');
-  addSphere(positions, colors, -78, 520, -118, 14, '#f9a8d4');
-  addSphere(positions, colors, 78, 520, -118, 14, '#f9a8d4');
-  addSphere(positions, colors, 55, 640, -30, 70, '#ffffff', 1, 0.65, 1);
-  addBox(positions, colors, 55, 682, -30, 30, 8, 120, K);
+  addSphere(positions, colors, -42, 600, -122, 20, '#1f2937');
+  addSphere(positions, colors, 42, 600, -122, 20, '#1f2937');
+  addSphere(positions, colors, -78, 560, -118, 14, '#f9a8d4');
+  addSphere(positions, colors, 78, 560, -118, 14, '#f9a8d4');
+  addSphere(positions, colors, 55, 680, -30, 70, '#ffffff', 1, 0.65, 1);
+  addBox(positions, colors, 55, 722, -30, 30, 8, 120, K);
 }
 
 /** Build one driver + kart as a single flat-shaded triangle mesh. */
@@ -578,12 +602,13 @@ export function titlePlacements(camera) {
  * and at 882 the parts that stick out towards the camera — rear wing,
  * number plate, exhausts, rear wheels — are only ~390 away, so the
  * perspective blows them up off the bottom of the screen and the kart
- * reads as a flat slab. At 1500, scaled up to stay big, the whole kart
- * fits on screen (helmet top ~351, plate bottom ~705) with its wheels
- * on the road, and the road still shows below it like a chase cam.
+ * reads as a flat slab. At 1700, scale 1.3, the whole kart fits with
+ * margin (fox ears top ~357, plate bottom ~626 on the 720-tall frame),
+ * the rear wing no longer crowds the bottom edge, and the driver — raised
+ * 40 so the full upper body shows — is the biggest thing in frame.
  */
-export const PLAYER_KART_Z = 1500;
-export const PLAYER_KART_SCALE = 1.4;
+export const PLAYER_KART_Z = 1700;
+export const PLAYER_KART_SCALE = 1.3;
 
 // ---------------------------------------------------------------------------
 // The WebGL layer. One tiny shader pair: vertex colours with a baked

@@ -18,7 +18,12 @@
 // character features — Pip's pointy ears, snout-side whiskers and bushy
 // tail, Bolt's boxy robot head with antenna, visor and shoulder plates,
 // Mimi's cat ears, bow and whiskers, Boo's wavy ghost sheet and scalloped
-// hem. The karts sit on the road in the same projection as the segment
+// hem. The wing is a small low spoiler (420 wide, mounted at y 265, below
+// the shoulders) and the driver sits raised, arms angled out to white
+// gloves flanking the torso, so the full upper body shows from the chase
+// camera and the whole kart fits in frame (ears top ~357, plate bottom
+// ~626); the seat is small and low, so the driver's torso — not a dark
+// slab — is the back you see. The karts sit on the road in the same
 // renderer, so their wheels touch the road on hills and they shrink with
 // distance; they lean when turning. The road itself stays the existing
 // pseudo-3D segment renderer. Four karts, three laps, item boxes (mushroom
